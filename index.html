@@ -16,7 +16,7 @@
   --text:#1e2d3d;--text-m:#4a6080;--text-s:#8a9bac;
   --r:9px;--rl:14px;--rp:100px;
 }
-body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5;overflow:hidden;height:100vh}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.5;overflow:hidden;height:100vh}
 #app{display:flex;flex-direction:column;height:100vh;max-width:480px;margin:0 auto;background:var(--white);position:relative;overflow:hidden}
 .scr{display:none;flex-direction:column;height:100%;overflow:hidden}
 .scr.on{display:flex}
@@ -41,14 +41,14 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
 .ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 4px;cursor:pointer;color:var(--text-s);border:none;background:none;gap:2px;position:relative;font-family:inherit}
 .ni.on{color:var(--red)}
 .ni-ic{font-size:18px;line-height:1}
-.ni span{font-size:9px;font-weight:500}
+.ni span{font-size:11px;font-weight:500}
 .nbadge{position:absolute;top:3px;right:calc(50% - 18px);background:var(--red);color:#fff;font-size:8px;font-weight:700;min-width:15px;height:15px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 3px}
 
 /* CONTENT */
 .cnt{flex:1;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch}
 
 /* SECTION LABEL */
-.sl{font-size:10px;font-weight:700;color:var(--text-s);letter-spacing:0.04em;text-transform:uppercase;margin:12px 0 7px}
+.sl{font-size:11px;font-weight:700;color:var(--text-s);letter-spacing:0.04em;text-transform:uppercase;margin:12px 0 7px}
 .sl:first-child{margin-top:0}
 .sl.red{color:var(--red)}.sl.blue{color:var(--blue)}.sl.green{color:var(--green)}.sl.amber{color:var(--amber)}
 .sec-div{background:var(--bg);margin:0 -12px;padding:6px 12px;font-size:9px;font-weight:700;color:var(--text-s);text-transform:uppercase;letter-spacing:0.04em;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:10px}
@@ -104,9 +104,9 @@ select.fi{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .qc.ir{border-left:3px solid var(--green);background:#f0faf4}
 .qc.dn{opacity:0.75}
 .qc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px}
-.qc-name{font-size:13px;font-weight:600}
-.qc-meta{font-size:10px;color:var(--text-s);margin-top:1px}
-.qc-complaint{font-size:12px;color:var(--text-m);margin-bottom:6px}
+.qc-name{font-size:15px;font-weight:600}
+.qc-meta{font-size:12px;color:var(--text-s);margin-top:1px}
+.qc-complaint{font-size:13px;color:var(--text-m);margin-bottom:6px}
 .qc-note{background:var(--amber-l);border-left:2px solid var(--amber);border-radius:0 6px 6px 0;padding:5px 8px;font-size:11px;color:var(--amber-d);margin-top:5px}
 .qc-hint{font-size:9px;color:var(--text-s);font-style:italic;margin-top:4px}
 .qc-acts{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
@@ -135,8 +135,8 @@ select.fi{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .tc.bkd{background:var(--blue-l);border-color:var(--blue-m)}
 .tc.don{background:var(--green-l);border-color:var(--green-m);opacity:0.75}
 .tc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px}
-.tc-name{font-size:13px;font-weight:600;cursor:pointer}
-.tc-det{font-size:10px;color:var(--text-s);margin-top:1px}
+.tc-name{font-size:15px;font-weight:600;cursor:pointer}
+.tc-det{font-size:12px;color:var(--text-s);margin-top:1px}
 .tc-acts{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
 
 /* CALENDAR */
@@ -562,7 +562,7 @@ async function loadAll(){
     ]);
 
     if(cr.length){
-      S.patients=cr.filter(r=>r[0]).map((r,i)=>({
+      S.patients=cr.filter(r=>r[0]&&r[0]!=='VisitID'&&r[0]!=='visitid').map((r,i)=>({
         id:r[0],rowIdx:i+2,tab:CFG.TABS.c,
         ts:r[1]||'',first:r[2]||'',last:r[3]||'',
         mobile:r[4]||'',location:r[5]||'',ptype:r[6]||'New Patient',
@@ -574,7 +574,7 @@ async function loadAll(){
     }
 
     if(ar.length){
-      S.appointments=ar.filter(r=>r[0]).map((r,i)=>({
+      S.appointments=ar.filter(r=>r[0]&&r[0]!=='AppointmentID').map((r,i)=>({
         id:r[0],rowIdx:i+2,
         bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
         mobile:r[4]||'',location:r[5]||'',date:r[6]||'',
@@ -585,7 +585,7 @@ async function loadAll(){
     }
 
     if(tr.length){
-      S.tasks=tr.filter(r=>r[0]).map((r,i)=>({
+      S.tasks=tr.filter(r=>r[0]&&r[0]!=='TaskID').map((r,i)=>({
         id:r[0],rowIdx:i+2,
         createdAt:r[1]||'',due:r[2]||'',type:r[3]||'',
         name:r[4]||'',mobile:r[5]||'',detail:r[6]||'',
