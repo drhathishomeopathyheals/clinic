@@ -617,7 +617,7 @@ function showSkeleton(cntId){
 // ════════════════════════════════════
 // OFFLINE CACHE
 // ════════════════════════════════════
-const CACHE_VER=4; // bump this to force-clear cache after code updates
+const CACHE_VER='20261202142312'; // auto-replaced at build time — never edit manually
 function saveCache(){
   try{localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
 }
