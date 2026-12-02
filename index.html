@@ -858,10 +858,22 @@ function renderTab(){
 function renderAll(){renderTab()}
 
 function updateBadges(){
-  const pending=S.tasks.filter(t=>t.status==='Pending'||t.status==='No Answer').length;
+  // Queue badge: patients actively in queue (Waiting + Call In + In Room)
+  const today=todayStr();
+  const qCount=S.patients.filter(p=>
+    (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room')&&
+    (p.ts||'').startsWith(today)
+  ).length;
+  const qEl=document.getElementById('nb-q');
+  if(qEl){qEl.style.display=qCount>0?'flex':'none';qEl.textContent=qCount;}
+
+  // Briefing badge: overdue tasks + unclosed visits + payments pending
+  const tasks=S.tasks.filter(t=>(t.status==='Pending'||t.status==='No Answer')&&t.due<=today).length;
   const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In').length;
-  const total=pending+unclosed;
-  document.querySelectorAll('#nb-q,#nb-br').forEach(el=>{if(!el)return;el.style.display=total>0?'flex':'none';el.textContent=total});
+  const payments=S.patients.filter(p=>p.status==='Done'&&p.amount&&!p.paymentCollected&&(p.ts||'').startsWith(today)).length;
+  const brCount=tasks+unclosed+payments;
+  const brEl=document.getElementById('nb-br');
+  if(brEl){brEl.style.display=brCount>0?'flex':'none';brEl.textContent=brCount;}
 }
 
 // ════════════════════════════════════
