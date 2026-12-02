@@ -190,30 +190,32 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .tc-acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 
 /* ─── CALENDAR WEEK STRIP ────────────────── */
-.cal-wrap{background:#fff;border-bottom:1px solid var(--border);flex-shrink:0;padding:0}
-.cal-week{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.cal-day{flex:1;min-width:44px;text-align:center;cursor:pointer;padding:10px 4px;flex-shrink:0}
-.cal-dn{font-size:11px;color:var(--texts);font-weight:500;margin-bottom:4px}
-.cal-num{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;margin:0 auto;color:var(--textm);font-weight:500}
-.cal-day.today .cal-num{background:var(--red);color:#fff;font-weight:700}
-.cal-day.sel .cal-num{background:var(--bluel);color:var(--blue);font-weight:700}
+.cal-wrap{background:#fff;border-bottom:1px solid var(--border);flex-shrink:0;flex-grow:0;overflow:hidden}
+.cal-week{display:flex;padding:8px 0}
+.cal-day{flex:1;min-width:44px;text-align:center;cursor:pointer;padding:0 2px}
+.cal-dn{font-size:11px;color:var(--texts);font-weight:500;margin-bottom:5px;line-height:1}
+.cal-num{font-size:16px;font-weight:500;color:var(--textm);display:block;text-align:center;line-height:1}
+.cal-day.today .cal-num{color:var(--red);font-weight:800}
+.cal-day.today .cal-dn{color:var(--red);font-weight:700}
+.cal-day.sel .cal-num{color:var(--blue);font-weight:700}
 .cal-day.has .cal-num{color:var(--red);font-weight:700}
 
-/* ─── APPOINTMENT SLOTS ──────────────────── */
-.slots-wrap{padding:12px 0}
-.slot-label{font-size:11px;font-weight:600;color:var(--texts);letter-spacing:.02em;margin:14px 0 0;padding:8px 14px;background:var(--greym);border-radius:8px 8px 0 0}
-.slots-table{width:100%;border-collapse:collapse;margin-bottom:12px;background:#fff;border-radius:0 0 10px 10px;overflow:hidden;border:1px solid var(--border)}
-.slots-table tr{cursor:pointer;border-bottom:1px solid var(--border)}
-.slots-table tr:last-child{border-bottom:none}
-.slots-table tr:hover{background:var(--greyl)}
-.slots-table td{padding:14px 16px;vertical-align:middle;font-size:15px}
-.slots-table td:first-child{width:110px;min-width:110px;font-weight:800;color:var(--text);white-space:nowrap;border-right:1px solid var(--border)}
-.slots-table td:last-child{color:var(--text)}
-.slots-table tr.cf td{background:var(--greenl)}
-.slots-table tr.cf td:first-child{color:var(--greend)}
-.slots-table tr.uc td{background:var(--amberl)}
-.slots-table tr.uc td:first-child{color:var(--amberd)}
-.slots-table tr.av td{color:var(--texts)}
+/* ─── APPOINTMENT SLOTS — plain list, zero tricks ── */
+.slot-section-hdr{font-size:12px;font-weight:700;color:var(--texts);text-transform:uppercase;letter-spacing:.05em;padding:16px 0 8px}
+.slot-item{display:grid;grid-template-columns:72px 1fr auto;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);cursor:pointer;gap:12px}
+.slot-item:last-child{border-bottom:none}
+.slot-item:active{opacity:.8}
+.slot-t{font-size:14px;font-weight:800;white-space:nowrap}
+.slot-t.av{color:var(--texts)}
+.slot-t.cf{color:var(--greend)}
+.slot-t.uc{color:var(--amberd)}
+.slot-body{}
+.slot-n{font-size:15px;font-weight:700;color:var(--text)}
+.slot-d{font-size:12px;color:var(--texts);margin-top:2px}
+.slot-av{font-size:14px;color:var(--texts)}
+.slot-pill{display:inline-flex;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:700}
+.slot-pill.cf{background:var(--green);color:#fff}
+.slot-pill.uc{background:var(--amber);color:#fff}
 
 /* ─── AVATAR ─────────────────────────────── */
 .av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
@@ -258,6 +260,7 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 
 /* ─── FAB ────────────────────────────────── */
 .fab{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom,0px));right:20px;width:56px;height:56px;background:var(--red);border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:100;font-size:24px;box-shadow:0 4px 14px rgba(192,57,43,.45)}
+body.desktop .fab{display:none!important}
 
 /* ─── TABLET 768px ───────────────────────── */
 @media(min-width:768px) and (max-width:1199px){
@@ -390,7 +393,7 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
   <div class="hdr"><div class="logo">HHH</div><div class="htitle"><h1>Appointments</h1><p id="a-sub"></p></div><button class="hic" onclick="showSearch()">🔍</button></div>
   <div class="desk-title">Appointments</div>
   <div class="cal-wrap"><div class="cal-week" id="cw"></div></div>
-  <div class="cnt" id="appts-cnt"></div>
+  <div class="cnt" id="appts-cnt" style="padding:0;background:#fff"></div>
   <div class="bnav" id="appts-nav"></div>
 </div>
 
@@ -906,19 +909,27 @@ function renderCalendar(){
   document.getElementById('cw').innerHTML=wh;
   // Slots — PLAIN TABLES, NO FANCY CSS
   function slotsHtml(slots,label){
-    let h=`<div class="slot-label">${label}</div><table class="slots-table">`;
+    let h=`<div class="slot-section-hdr">${label}</div>`;
     slots.forEach(slot=>{
       const a=S.appointments.find(x=>x.date===S.calDate&&x.slot===slot&&x.status!=='Cancelled'&&!x.checkedIn);
       if(a){
         const cls=a.status==='Confirmed'?'cf':'uc';
-        h+=`<tr class="${cls}" onclick="showApptDetail('${a.id}')"><td>${CFG.SL[slot]||slot}</td><td><span style="font-weight:700;color:#111827">${a.first} ${a.last}</span> <span style="font-size:12px;color:#6B7280">· ${a.reason}</span> <span class="badge ${cls==='cf'?'b-green':'b-amber'}" style="float:right;font-size:11px">${a.status}</span></td></tr>`;
+        h+=`<div class="slot-item" onclick="showApptDetail('${a.id}')">
+          <div class="slot-t ${cls}">${CFG.SL[slot]||slot}</div>
+          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}</div><div class="slot-d">${a.reason||''}</div></div>
+          <span class="slot-pill ${cls}">${a.status}</span>
+        </div>`;
       } else {
-        h+=`<tr class="av" onclick="openBookM('','','','${S.calDate}','${slot}')"><td>${CFG.SL[slot]||slot}</td><td style="color:#9CA3AF">+ Available</td></tr>`;
+        h+=`<div class="slot-item" onclick="openBookM('','','','${S.calDate}','${slot}')">
+          <div class="slot-t av">${CFG.SL[slot]||slot}</div>
+          <div class="slot-av">+ Available</div>
+          <div></div>
+        </div>`;
       }
     });
-    return h+'</table>';
+    return h;
   }
-  el.innerHTML=`<div class="slots-wrap">${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}</div>`;
+  el.innerHTML=`<div style="background:#fff;padding:0 16px 16px">${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}</div>`;
   updateDates();
 }
 
