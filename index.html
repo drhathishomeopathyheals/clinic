@@ -31,7 +31,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 
 /* ─── LAYOUT MODES ───────────────────────── */
 /* Mobile default */
-#app{display:flex;flex-direction:column;height:100vh;width:100%;max-width:480px;margin:0 auto;background:var(--bg);overflow:hidden;position:relative}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100%;max-width:480px;margin:0 auto;background:var(--bg);overflow:hidden;position:relative}
 .scr{display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0}
 .scr.on{display:flex}
 
@@ -83,7 +83,7 @@ body.desktop .scr.on .desk-title{display:block}
 .pin-pill{background:rgba(255,255,255,.2);border-radius:var(--r-lg);padding:4px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;border:none;font-size:var(--fs-xs);color:#fff;font-weight:700;font-family:inherit}
 
 /* ─── BOTTOM NAV ─────────────────────────── */
-.bnav{display:flex;border-top:1px solid var(--border);background:#fff;flex-shrink:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bnav{display:flex;border-top:1px solid var(--border);background:#fff;flex-shrink:0;padding-bottom:max(env(safe-area-inset-bottom,0px),8px);position:sticky;bottom:0;z-index:50}
 .ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;cursor:pointer;color:var(--texts);border:none;background:none;gap:4px;position:relative;font-family:inherit;min-height:56px}
 .ni.on{color:var(--red)}
 .ni-ic{display:flex;align-items:center;justify-content:center}
@@ -91,7 +91,7 @@ body.desktop .scr.on .desk-title{display:block}
 .nbadge{position:absolute;top:5px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:var(--fs-xs);font-weight:700;min-width:17px;height:17px;border-radius:var(--r-sm);display:none;align-items:center;justify-content:center;padding:0 4px}
 
 /* ─── SCROLL CONTENT ─────────────────────── */
-.cnt{flex:1;overflow-y:auto;padding:12px 14px;-webkit-overflow-scrolling:touch;background:var(--bg)}
+.cnt{flex:1;overflow-y:auto;padding:12px 14px 24px;-webkit-overflow-scrolling:touch;background:var(--bg);min-height:0}
 
 /* ─── SECTION LABEL ──────────────────────── */
 .sl{font-size:var(--fs-xs);font-weight:700;color:var(--texts);letter-spacing:.02em;margin:14px 0 8px}
@@ -138,6 +138,13 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 
 /* ─── WHO'S HERE ─────────────────────────── */
 .wh{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.day-toggle{display:flex;background:#fff;border-radius:var(--r);padding:4px;gap:4px;margin-bottom:12px;border:0.5px solid var(--border);box-shadow:var(--sh)}
+.dt-btn{flex:1;padding:8px 4px;border:none;background:transparent;border-radius:var(--r-sm);font-size:var(--fs-sm);font-weight:700;cursor:pointer;color:var(--texts);font-family:inherit;transition:var(--t-fast)}
+.dt-btn.on{background:var(--red);color:#fff}
+.yday-stat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.ys{background:#fff;border-radius:var(--r);padding:12px;text-align:center;box-shadow:var(--sh)}
+.ys-n{font-size:var(--fs-xl);font-weight:700;line-height:var(--lh-tight)}
+.ys-l{font-size:var(--fs-xs);color:var(--texts);margin-top:4px}
 .wh-btn{background:#fff;border:none;border-radius:var(--rl);padding:20px 16px 18px;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:var(--sh);transition:var(--t-fast);font-family:inherit}
 .wh-btn:active{transform:scale(.96)}
 .wh-ic{width:64px;height:64px;border-radius:var(--r-lg);display:flex;align-items:center;justify-content:center}
@@ -271,11 +278,11 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .pin-err{color:var(--red);font-size:var(--fs-sm);text-align:center;margin-bottom:12px;min-height:20px;font-weight:400}
 
 /* ─── FAB ────────────────────────────────── */
-.fab{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom,0px));right:20px;width:56px;height:56px;background:var(--red);border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:100;font-size:var(--fs-xl);box-shadow:var(--sh)}
+.fab{position:fixed;bottom:calc(80px + max(env(safe-area-inset-bottom,0px),8px));right:20px;width:56px;height:56px;background:var(--red);border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:100;font-size:var(--fs-xl);box-shadow:var(--sh)}
 body.desktop .fab{display:none!important}
 
 /* ─── TOAST ──────────────────────────────── */
-.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 20px;border-radius:var(--rp);font-size:var(--fs-base);font-weight:700;z-index:300;opacity:0;transition:var(--t-base);pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center}
+.toast{position:fixed;bottom:calc(80px + max(env(safe-area-inset-bottom,0px),8px));left:50%;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 20px;border-radius:var(--rp);font-size:var(--fs-base);font-weight:700;z-index:300;opacity:0;transition:var(--t-base);pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 body.desktop .toast{bottom:24px}
 
@@ -514,7 +521,7 @@ body.desktop #voice-overlay{align-items:center}
 
 <!-- SEARCH -->
 <div class="scr" id="scr-search">
-  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><input class="si" id="srch-inp" type="tel" placeholder="Mobile number or name…" oninput="doSearch()"></div>
+  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><input class="si" id="srch-inp" type="search" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Name or mobile number…" oninput="doSearch()"></div>
   <div class="cnt" id="search-cnt"></div>
 </div>
 
@@ -617,7 +624,7 @@ function showSkeleton(cntId){
 // ════════════════════════════════════
 // OFFLINE CACHE
 // ════════════════════════════════════
-const CACHE_VER='20261202142312'; // auto-replaced at build time — never edit manually
+const CACHE_VER='20261202175524'; // auto-replaced at build time — never edit manually
 function saveCache(){
   try{localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
 }
@@ -686,7 +693,7 @@ let S={
   pinActive:false,pinTimer:null,pinBuf:'',
   editPid:null,rsAid:null,bkSlot:'',rsSlot:'',
   addType:'consultation',addSrc:'',bkSrc:'',
-  period:'today',_uid:null
+  period:'today',homeView:'today',_uid:null
 };
 
 // ════════════════════════════════════
@@ -702,6 +709,7 @@ function debugPatients(){
   console.log('Unclosed:',unclosed.map(p=>`${p.first} ${p.last} (${p.status})`));
 }
 function todayStr(off=0){const d=new Date();d.setDate(d.getDate()+off);return d.toISOString().split('T')[0]}
+function yesterdayStr(){return todayStr(-1)}
 function nowTs(){return new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})}
 function timeNow(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}
 function fmtDate(s){if(!s)return'';try{return new Date(s+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}catch(e){return s}}
@@ -944,9 +952,40 @@ function gotoAnalytics(){
 function renderHome(){
   const el=document.getElementById('home-cnt');if(!el)return;
   const today=todayStr();
+  const yesterday=yesterdayStr();
+  // Day toggle header
+  let h=`<div class="day-toggle">
+    <button class="dt-btn${S.homeView==='today'?' on':''}" onclick="S.homeView='today';renderHome()">Today</button>
+    <button class="dt-btn${S.homeView==='yesterday'?' on':''}" onclick="S.homeView='yesterday';renderHome()">Yesterday</button>
+  </div>`;
+  if(S.homeView==='yesterday'){
+    const ydStart=new Date(yesterday);const ydEnd=new Date(yesterday);ydEnd.setDate(ydEnd.getDate()+1);const ypts=S.patients.filter(p=>{try{const d=new Date(p.ts);return d>=ydStart&&d<ydEnd}catch(e){return false}});
+    const ydone=ypts.filter(p=>p.status==='Done');
+    const yrev=ypts.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+    const ynew=ypts.filter(p=>!p.isRepeat).length;
+    const yrpt=ypts.filter(p=>p.isRepeat).length;
+    const ypaid=ypts.filter(p=>p.paymentCollected).length;
+    if(!ypts.length){
+      el.innerHTML=h+`<div class="empty"><div class="empty-ic" style="font-size:40px;color:var(--texts)"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><p>No patients recorded yesterday.</p></div>`;
+      return;
+    }
+    h+=`<div class="yday-stat">
+      <div class="ys"><div class="ys-n">${ypts.length}</div><div class="ys-l">Total patients</div></div>
+      <div class="ys"><div class="ys-n" style="color:var(--greend)">₹${yrev.toLocaleString('en-IN')}</div><div class="ys-l">Revenue</div></div>
+      <div class="ys"><div class="ys-n" style="color:var(--blue)">${ynew}</div><div class="ys-l">New patients</div></div>
+      <div class="ys"><div class="ys-n" style="color:var(--greend)">${yrpt}</div><div class="ys-l">Repeat patients</div></div>
+      <div class="ys"><div class="ys-n">${ydone.length}</div><div class="ys-l">Completed</div></div>
+      <div class="ys"><div class="ys-n" style="color:var(--greend)">${ypaid}</div><div class="ys-l">Payments done</div></div>
+    </div>
+    <div class="sl">Yesterday's patients (${ypts.length})</div>`;
+    ypts.forEach(p=>{h+=homeCard(p);});
+    el.innerHTML=h;
+    return;
+  }
+  // ── TODAY VIEW (original) ──
   const arriving=S.appointments.filter(a=>a.date===today&&!a.checkedIn&&a.status!=='Cancelled'&&a.status!=='Completed');
   const pendingPay=todayPatients().filter(p=>p.status==='Done'&&p.amount&&!p.paymentCollected);
-  let h=`<div class="wh">
+  h+=`<div class="wh">
     <button class="wh-btn" onclick="showAddForm('consultation')"><div class="wh-ic" style="background:var(--greyl);color:var(--grey)"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><div class="wh-label">Consultation</div><div class="wh-sub">New or existing</div></button>
     <button class="wh-btn" onclick="showAddForm('followup')"><div class="wh-ic" style="background:var(--greyl);color:var(--grey)"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/></svg></div><div class="wh-label">Follow-up</div><div class="wh-sub">Same condition</div></button>
     <button class="wh-btn" onclick="showAddForm('inquiry')"><div class="wh-ic" style="background:var(--greyl);color:var(--grey)"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="wh-label">Inquiry</div><div class="wh-sub">Walk-in question</div></button>
@@ -1731,7 +1770,7 @@ function renderAnalytics(){
   const topL=Object.entries(locations).sort((a,b)=>b[1]-a[1]).slice(0,5);const maxL=topL[0]?.[1]||1;
   const sources={};pts.forEach(p=>{if(p.source)sources[p.source]=(sources[p.source]||0)+1});
   const topS=Object.entries(sources).sort((a,b)=>b[1]-a[1]);const maxS=topS[0]?.[1]||1;
-  let h=`<div class="psel">${['today','week','month','3m','year','all'].map(p=>`<button class="pb${S.period===p?' on':''}" onclick="setPeriod('${p}')">${{today:'Today',week:'Week',month:'Month','3m':'3M',year:'Year',all:'All'}[p]}</button>`).join('')}</div>
+  let h=`<div class="psel">${['yesterday','today','week','month','3m','year','all'].map(p=>`<button class="pb${S.period===p?' on':''}" onclick="setPeriod('${p}')">${{yesterday:'Yest.',today:'Today',week:'Week',month:'Month','3m':'3M',year:'Year',all:'All'}[p]}</button>`).join('')}</div>
   <div class="stats3">
     <div class="sbox" onclick="showDrill('all','All patients')"><div class="sbox-n" style="color:#111827">${total}</div><div class="sbox-l">Total patients</div></div>
     <div class="sbox"><div class="sbox-n" style="color:var(--greend)">${fmtRev(rev)}</div><div class="sbox-l">Revenue</div></div>
@@ -1778,7 +1817,7 @@ function renderAnalytics(){
   el.innerHTML=h;
 }
 
-function filterPeriod(pts,p){const cuts={today:new Date(todayStr()),week:new Date(Date.now()-7*864e5),month:new Date(Date.now()-30*864e5),'3m':new Date(Date.now()-90*864e5),year:new Date(Date.now()-365*864e5),all:new Date(0)};const cut=cuts[p]||new Date(0);return pts.filter(p=>{try{return new Date(p.ts)>=cut}catch(e){return p==='all'}})}
+function filterPeriod(pts,p){if(p==='yesterday'){const yd=new Date(yesterdayStr());const yd2=new Date(yesterdayStr());yd2.setDate(yd2.getDate()+1);return pts.filter(x=>{try{const d=new Date(x.ts);return d>=yd&&d<yd2}catch(e){return false}});}const cuts={today:new Date(todayStr()),week:new Date(Date.now()-7*864e5),month:new Date(Date.now()-30*864e5),'3m':new Date(Date.now()-90*864e5),year:new Date(Date.now()-365*864e5),all:new Date(0)};const cut=cuts[p]||new Date(0);return pts.filter(x=>{try{return new Date(x.ts)>=cut}catch(e){return p==='all'}})}
 function setPeriod(p){S.period=p;renderAnalytics()}
 
 function showDrill(type,label){
