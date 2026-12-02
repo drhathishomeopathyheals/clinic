@@ -1370,7 +1370,8 @@ function renderBriefing(){
   const el=document.getElementById('briefing-cnt');if(!el)return;
   const today=todayStr(),tomorrow=todayStr(1);
   const tp=todayPatients();
-  const unclosed=tp.filter(p=>p.status==='In Room'||p.status==='Call In');
+  // Unclosed: ALL patients ever left In Room/Call In — not just today
+  const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In');
   const pendingPay=tp.filter(p=>p.status==='Done'&&p.amount&&!p.paymentCollected);
   const todayTasks=S.tasks.filter(t=>(t.status==='Pending'||t.status==='No Answer')&&t.due<=today);
   const carried=todayTasks.filter(t=>t.carriedOver||t.daysOverdue>0);
@@ -1395,7 +1396,7 @@ function renderBriefing(){
     </div>
     <a href="${waLink('9974706314',eodMsg)}" class="btn bgrs bxs" style="text-decoration:none;flex-shrink:0">Send EOD report</a>
   </div>`;
-  if(unclosed.length){h+=`<div class="tc urg"><div style="font-size:11px;font-weight:700;color:var(--red);margin-bottom:5px">Still open — check before leaving</div>${unclosed.map(p=>`<div style="font-size:14px;color:var(--redd);cursor:pointer;margin-bottom:2px" onclick="showP360('${p.id}')">${p.first} ${p.last} — ${p.status}</div>`).join('')}</div>`}
+  if(unclosed.length){h+=`<div class="tc urg"><div style="font-size:11px;font-weight:700;color:var(--red);margin-bottom:5px">⚠️ Patients never closed — please action</div>${unclosed.map(p=>{const isOld=!(p.ts||'').startsWith(today);return`<div style="font-size:14px;color:var(--redd);cursor:pointer;margin-bottom:2px" onclick="showP360('${p.id}')">${p.first} ${p.last} — ${p.status}${isOld?` <span style="font-size:11px;opacity:.8">(from ${(p.ts||'').split(',')[0]})</span>`:''}</div>`}).join('')}</div>`}
   if(pendingPay.length){
     h+=`<div class="sl amber">Payments pending (${pendingPay.length})</div>`;
     pendingPay.forEach(p=>{h+=`<div class="tc" onclick="showP360('${p.id}')"><div class="tc-top"><div><div class="tc-name">${p.first} ${p.last}</div><div class="tc-det">${p.complaint} · ${fmtRev(p.amount)}</div></div></div><div class="tc-acts"><button class="btn bgrs bxs" onclick="event.stopPropagation();collectPay('${p.id}')">₹${parseInt(p.amount).toLocaleString('en-IN')} collected ✓</button>${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! Prescription: '+(p.doctorNote||'')+'. Thank you! 🏥')}" class="btn bgr bxs" style="text-decoration:none" style="display:inline-flex;align-items:center;gap:5px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA</a>`:''}<button class="btn bsl bxs" onclick="event.stopPropagation();collectPay('${p.id}')">Skip</button></div></div>`});
