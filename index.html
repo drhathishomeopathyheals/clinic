@@ -617,13 +617,15 @@ function showSkeleton(cntId){
 // ════════════════════════════════════
 // OFFLINE CACHE
 // ════════════════════════════════════
+const CACHE_VER=4; // bump this to force-clear cache after code updates
 function saveCache(){
-  try{localStorage.setItem('zalak_cache',JSON.stringify({patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
+  try{localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
 }
 function loadCache(){
   try{
     const c=JSON.parse(localStorage.getItem('zalak_cache')||'null');
     if(!c)return false;
+    if(c.v!==CACHE_VER){localStorage.removeItem('zalak_cache');return false;} // stale version
     const ageMin=Math.round((Date.now()-c.ts)/60000);
     S.patients=c.patients||[];S.appointments=c.appointments||[];S.tasks=c.tasks||[];
     calcRepeat();renderAll();updateBadges();
@@ -691,6 +693,14 @@ let S={
 // HELPERS
 // ════════════════════════════════════
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+// Debug helper — type debugPatients() in browser console
+function debugPatients(){
+  console.group('All patients in S.patients');
+  S.patients.forEach(p=>console.log(`${p.first} ${p.last} | status:"${p.status}" | date:${(p.ts||'').split(',')[0]}`));
+  console.groupEnd();
+  const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In');
+  console.log('Unclosed:',unclosed.map(p=>`${p.first} ${p.last} (${p.status})`));
+}
 function todayStr(off=0){const d=new Date();d.setDate(d.getDate()+off);return d.toISOString().split('T')[0]}
 function nowTs(){return new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})}
 function timeNow(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}
@@ -745,7 +755,7 @@ async function loadAll(){
         id:r[0],rowIdx:i+2,tab:CFG.TABS.c,ts:r[1]||'',
         first:r[2]||'',last:r[3]||'',mobile:r[4]||'',location:r[5]||'',
         ptype:r[6]||'New Patient',complaint:r[7]||'',notes:r[8]||'',
-        status:r[9]||'Waiting',doctorNote:r[10]||'',amount:r[11]||'',
+        status:(r[9]||'Waiting').trim(),doctorNote:r[10]||'',amount:r[11]||'',
         followup:r[12]||'',isAppt:r[14]==='Yes',apptTime:r[15]||'',dob:r[17]||'',
         source:r[16]||'',time:fmtTime(r[1]),type:'Consultation',
         paymentCollected:!!(r[11]&&r[11]!='')
