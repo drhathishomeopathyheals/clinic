@@ -337,7 +337,7 @@ body.desktop .ana-cols-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 
 
 <div class="scr on" id="scr-home" data-title="Home">
-  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Dr. Zalak's Clinic</h1><p id="home-sub"></p></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button><button id="demo-toggle-btn" onclick="S.patients.length&&S.demoMode?exitDemo():loadDemo()||renderHome()" style="background:rgba(255,255,255,.25);border:1.5px solid rgba(255,255,255,.5);color:#fff;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;letter-spacing:.03em">DEMO</button></div>
+  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Dr. Zalak's Clinic</h1><p id="home-sub"></p></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
   <div class="desk-title">Home</div>
   <div class="cnt" id="home-cnt"></div>
   <div class="bnav" id="home-nav"></div>
@@ -648,7 +648,7 @@ function showSkeleton(cntId){
 // ════════════════════════════════════
 // OFFLINE CACHE
 // ════════════════════════════════════
-const CACHE_VER='20261207142733'; // auto-replaced at build time — never edit manually
+const CACHE_VER='20261207144801'; // auto-replaced at build time — never edit manually
 function saveCache(){
   try{localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
 }
@@ -1933,7 +1933,7 @@ function renderHome(){
     active.forEach(p=>{h+=homeCard(p)});
     if(done.length){h+=`<div class="sl">Done today (${done.length})</div>`;done.forEach(p=>{h+=homeCard(p)})}
   } else if(!arriving.length&&!pendingPay.length){
-    h+=`<div class="empty"><div class="empty-ic">🪑</div><p>No patients yet today.<br>Use the buttons above to add one.</p><button onclick="loadDemo();renderHome();" style="margin-top:16px;padding:10px 20px;background:var(--blue);color:#fff;border:none;border-radius:var(--r);font-size:var(--fs-sm);font-weight:700;cursor:pointer;font-family:inherit">Load demo data</button></div>`;
+    h+=`<div class="empty"><div class="empty-ic">🪑</div><p>No patients yet today.<br>Use the buttons above to add one.</p></div>`;
   }
   el.innerHTML=h;
 }
@@ -4186,14 +4186,8 @@ showSkeleton('home-cnt');showSkeleton('queue-cnt');
 // Load cache first (instant), then live data
 const hadCache=loadCache();
 if(!hadCache){
-  // No cache — show demo after 1.5s fallback if sheet unreachable
-  const liveTimer=setTimeout(()=>{
-    if(!S.patients.length){
-      loadDemo();
-      toast('📋 Showing demo data — not connected to sheet');
-    }
-  },1500);
-  loadAll().then(()=>clearTimeout(liveTimer));
+  // No cache — just load from sheet, show empty state if unreachable
+  loadAll();
 } else {
   // Had cache — load live in background silently
   loadAll();
