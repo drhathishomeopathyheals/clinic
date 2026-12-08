@@ -38,7 +38,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100%;max-width:480px;margin:0 auto;background:var(--bg);overflow:hidden;position:relative}
 .scr{display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0}
 .scr.on{display:flex}
-.hdr{background:var(--red);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;flex-shrink:0}
+.hdr{background:var(--red);color:#fff;padding:12px 16px;padding-top:max(16px,calc(12px + env(safe-area-inset-top,0px)));display:flex;align-items:center;gap:10px;flex-shrink:0}
 .hdr.blue{background:var(--blue)}
 .cnt{display:block;flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 14px 24px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);min-height:0}
 .bnav{display:flex;border-top:1px solid var(--border);background:#fff;flex-shrink:0;padding-bottom:max(env(safe-area-inset-bottom,0px),8px);position:sticky;bottom:0}
@@ -81,10 +81,10 @@ body.desktop .ana-cols-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .bc span:last-child{color:#fff;text-decoration:none;cursor:default}
 
 /* ── BOTTOM NAV ──────────────────────────────────────────── */
-.ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:9px 4px 7px;cursor:pointer;color:var(--texts);border:none;background:none;font-family:inherit;position:relative;transition:var(--t-fast)}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px 8px;cursor:pointer;color:var(--texts);border:none;background:none;font-family:inherit;position:relative;transition:var(--t-fast);min-height:52px}
 .ni.on{color:var(--blue)}
-.ni-ic{display:flex;align-items:center;justify-content:center;margin-bottom:3px}
-.ni span{font-size:var(--fs-xs);font-weight:700}
+.ni-ic{display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.ni span{font-size:11px;font-weight:700;letter-spacing:.01em}
 .nbadge{position:absolute;top:5px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:var(--fs-xs);font-weight:700;min-width:18px;height:18px;border-radius:var(--rp);display:flex;align-items:center;justify-content:center;padding:0 4px}
 
 /* ── HOME TILES ──────────────────────────────────────────── */
@@ -648,7 +648,7 @@ function showSkeleton(cntId){
 // ════════════════════════════════════
 // OFFLINE CACHE
 // ════════════════════════════════════
-const CACHE_VER='20261207144801'; // auto-replaced at build time — never edit manually
+const CACHE_VER='20261207154205'; // auto-replaced at build time — never edit manually
 function saveCache(){
   try{localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
 }
@@ -712,6 +712,7 @@ const CFG={
 let S={
   patients:[],appointments:[],tasks:[],
   tab:'home',stack:[],calDate:todayStr(),
+  _pauseRefresh:false,
   editPid:null,rsAid:null,bkSlot:'',rsSlot:'',
   addType:'consultation',addSrc:'',bkSrc:'',
   period:'today',homeView:'today',pinActive:true,_uid:null,_bookingInProgress:false,_saveInProgress:false,isFollowup:false
@@ -932,6 +933,8 @@ async function loadAll(){
     const[cr,ar,tr,ir]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i)]);
     
     if(cr.length){
+      // Remember any patients added this session not yet in sheet
+      const sessionPts=S.patients.filter(p=>p._session);
       S.patients=cr.filter(r=>r[0]&&r[0]!=='VisitID').map((r,i)=>({
         id:r[0],rowIdx:i+2,tab:CFG.TABS.c,ts:r[1]||'',
         first:r[2]||'',last:r[3]||'',mobile:r[4]||'',location:r[5]||'',
@@ -941,23 +944,33 @@ async function loadAll(){
         source:r[16]||'',time:fmtTime(r[1]),type:'Consultation',
         paymentCollected:(r[9]||'').trim()==='Checked Out'||(r[9]||'').trim()==='Done'&&!!(r[11]&&r[11]!='')
       }));
+      // Re-add session patients whose row hasn't appeared in sheet yet
+      const sheetIds=new Set(S.patients.map(p=>p.id));
+      sessionPts.forEach(p=>{if(!sheetIds.has(p.id))S.patients.unshift(p);});
     }
     if(ar.length){
+      const sessionAppts=S.appointments.filter(a=>a._session);
       S.appointments=ar.filter(r=>r[0]&&r[0]!=='AppointmentID').map((r,i)=>({
         id:r[0],rowIdx:i+2,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
         mobile:r[4]||'',location:r[5]||'',date:r[6]||'',slot:r[7]||'',
         reason:r[8]||'',bookedBy:r[9]||'',status:r[10]||'Booked',
         history:[],checkedIn:r[12]==='Yes',linkedVisit:r[13]||'',source:r[14]||''
       }));
+      const sheetApptIds=new Set(S.appointments.map(a=>a.id));
+      sessionAppts.forEach(a=>{if(!sheetApptIds.has(a.id))S.appointments.unshift(a);});
     }
     if(ir.length){
+      const sessionInqs=(S.inquiries||[]).filter(i=>i._session);
       S.inquiries=ir.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
         id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
         mobile:r[4]||'',location:r[5]||'',query:r[6]||'',
         notes:r[9]||'',status:r[8]||'No',detail:r[6]||''
       }));
+      const sheetInqIds=new Set(S.inquiries.map(i=>i.id));
+      sessionInqs.forEach(i=>{if(!sheetInqIds.has(i.id))S.inquiries.unshift(i);});
     }
     if(tr.length){
+      const sessionTasks=S.tasks.filter(t=>t._session);
       S.tasks=tr.filter(r=>r[0]&&r[0]!=='TaskID').map((r,i)=>({
         id:r[0],rowIdx:i+2,createdAt:r[1]||'',due:r[2]||'',type:r[3]||'',
         name:r[4]||'',mobile:r[5]||'',detail:r[6]||'',status:r[7]||'Pending',
@@ -1003,11 +1016,14 @@ async function loadAll(){
     try{
       const fr=await shRead(CFG.TABS.fc);
       if(fr.length){
-        S.fitnessCerts=fr.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
+        const sessionFit=(S.fitnessCerts||[]).filter(f=>f._session);
+      S.fitnessCerts=fr.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
           id:r[0],ts:r[1]||'',first:r[2]||'',last:r[3]||'',age:r[4]||'',sex:r[5]||'',
           mobile:r[6]||'',aadhar:r[7]||'',cert:r[8]||'',amount:r[9]||'',
           payStatus:r[10]||'',status:r[11]||'Done'
         }));
+        const sheetFitIds=new Set(S.fitnessCerts.map(f=>f.id));
+        sessionFit.forEach(f=>{if(!sheetFitIds.has(f.id))S.fitnessCerts.unshift(f);});
       }
     }catch(e){}
     calcRepeat();renderAll();updateBadges();saveCache();
@@ -1096,11 +1112,11 @@ function updateDates(){
 
 function buildNavs(){
   const navHtml=(active)=>`
-    <button class="ni${active==='home'?' on':''}" onclick="gotoTab('home')"><div class="ni-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div><span>Home</span></button>
-    <button class="ni${active==='queue'?' on':''}" onclick="gotoTab('queue')" style="position:relative"><div class="ni-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><span>Queue</span><div class="nbadge" id="nb-q" style="display:none"></div></button>
-    <button class="ni${active==='appts'?' on':''}" onclick="gotoTab('appts')"><div class="ni-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><span>Appts</span></button>
-    <button class="ni${active==='briefing'?' on':''}" onclick="gotoTab('briefing')" style="position:relative"><div class="ni-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><span>Briefing</span><div class="nbadge" id="nb-br" style="display:none"></div></button>
-    <button class="ni${active==='analytics'?' on':''}" onclick="gotoAnalytics()"><div class="ni-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div><span>Analytics</span></button>`;
+    <button class="ni${active==='home'?' on':''}" onclick="gotoTab('home')"><div class="ni-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div><span>Home</span></button>
+    <button class="ni${active==='queue'?' on':''}" onclick="gotoTab('queue')" style="position:relative"><div class="ni-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><span>Queue</span><div class="nbadge" id="nb-q" style="display:none"></div></button>
+    <button class="ni${active==='appts'?' on':''}" onclick="gotoTab('appts')"><div class="ni-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><span>Appts</span></button>
+    <button class="ni${active==='briefing'?' on':''}" onclick="gotoTab('briefing')" style="position:relative"><div class="ni-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><span>Briefing</span><div class="nbadge" id="nb-br" style="display:none"></div></button>
+    <button class="ni${active==='analytics'?' on':''}" onclick="gotoAnalytics()"><div class="ni-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div><span>Analytics</span></button>`;
   ['home-nav','queue-nav','appts-nav','briefing-nav','analytics-nav'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=navHtml(S.tab)});
   updateBadges();updatePinBtn();
 }
@@ -1199,7 +1215,7 @@ function confirmFitnessPayment(mode){
   ];
   shAppend(CFG.TABS.fc, row);
   if(!S.fitnessCerts) S.fitnessCerts=[];
-  S.fitnessCerts.unshift({id:row[0],ts:d.ts,first:d.first,last:d.last,age:d.age,sex:d.sex,mobile:d.mobile,aadhar:d.aadhar||'',cert:d.cert,amount:d.amount||'',payStatus,status:'Done'});
+  S.fitnessCerts.unshift({_session:true,id:row[0],ts:d.ts,first:d.first,last:d.last,age:d.age,sex:d.sex,mobile:d.mobile,aadhar:d.aadhar||'',cert:d.cert,amount:d.amount||'',payStatus,status:'Done'});
   haptic();
   const mv1=document.getElementById('mov-fitness');if(mv1)mv1.classList.remove('on');
   _fitPending=null;
@@ -1546,7 +1562,7 @@ function outcomeNotVisiting(type, id){
     detail:'Patient said not visiting anymore · '+detail,
     status:'Pending', retryCount:0, carriedOver:false, daysOverdue:0
   };
-  S.tasks.push(reviewTask);
+  reviewTask._session=true;S.tasks.push(reviewTask);
   const row=[reviewTask.id,reviewTask.createdAt,reviewTask.due,'Doctor Review',
     name,mobile,reviewTask.detail,'Pending','','','',0,'','','No',0,''];
   shAppend(CFG.TABS.t, row);
@@ -1816,6 +1832,7 @@ function selAddType(val, manual=true){
   }
 }
 
+function pauseRefresh(){} // no-op — using smart merge instead
 function renderAll(){renderTab()}
 
 function updateBadges(){
@@ -2427,7 +2444,7 @@ function openRs(aid){
 }
 
 function renderRsSlots(date){
-  const sf=s=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===s&&a.status!=='Cancelled'&&!a.checkedIn&&a.id!==S.rsAid&&a.id!==S.rsAid);return`<button class="slot${taken?' booked':''}${s===S.rsSlot?' on':''}" data-slot="${s}" onclick="selRsSlot('${s}')" ${taken?'disabled':''}>${CFG.SL[s]||s}</button>`};
+  const sf=s=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===s&&a.status!=='Cancelled'&&!a.checkedIn&&a.id!==S.rsAid);return`<button class="slot${taken?' booked':''}${s===S.rsSlot?' on':''}" data-slot="${s}" onclick="selRsSlot('${s}')" ${taken?'disabled':''}>${CFG.SL[s]||s}</button>`};
   document.getElementById('rs-m').innerHTML=CFG.MS.map(sf).join('');
   document.getElementById('rs-e').innerHTML=CFG.ES.map(sf).join('');
 }
@@ -3583,7 +3600,7 @@ function fillAddPatient(mobile){
   document.getElementById('a-last').value=p.last||'';
   document.getElementById('a-mob').value=p.mobile||'';
   const locEl=document.getElementById('a-loc');if(locEl)locEl.value=p.location||'';
-  const dobEl=document.getElementById('a-dob');if(dobEl)dobEl.value=p.dob||'';
+  const dobEl=document.getElementById('a-dob');if(dobEl){dobEl.value=p.dob||'';dobEl._keepVal=true;}
 
   if(S.addType==='medicine'){
     // For medicine, unlock all fields by default for new patient entry
@@ -3693,6 +3710,24 @@ function showAddForm(type,prefillMob='',isFollowup=false){
   const addScr=document.getElementById('scr-add');
   if(addScr){const sc=addScr.querySelector('.cnt');if(sc)setTimeout(()=>sc.scrollTop=0,10);}
   S.addType=type;S.addSrc='';S._manualTypeChoice=false;
+  // Reset all form fields on every open
+  ['a-first','a-last','a-mob','a-loc','a-cc','a-q','a-med','a-notes'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){el.value='';el.readOnly=false;el.style.opacity='1';}
+  });
+  // Always replace DOB input with a fresh element to clear any previous value
+  const _oldDob=document.getElementById('a-dob');
+  if(_oldDob&&_oldDob.parentNode){
+    const _newDob=document.createElement('input');
+    _newDob.className=_oldDob.className;
+    _newDob.id='a-dob';
+    _newDob.type='date';
+    _newDob.setAttribute('style',_oldDob.getAttribute('style')||'');
+    _oldDob.parentNode.replaceChild(_newDob,_oldDob);
+  }
+  const errEl=document.getElementById('a-err');if(errEl)errEl.style.display='none';
+  const srchEl=document.getElementById('add-pt-srch');if(srchEl)srchEl.value='';
+  const srchRes=document.getElementById('add-pt-results');if(srchRes)srchRes.innerHTML='';
   // Hide any previous patient banner
   const prevBanner=document.getElementById('consult-pt-banner');
   if(prevBanner)prevBanner.style.display='none';
@@ -3999,6 +4034,7 @@ async function submitAdd(){
 
   const result=await shAppend(tab,row);
   document.getElementById('a-sav').style.display='none';
+  if(result?.success) pauseRefresh(30000); // pause auto-reload for 30s after write
 
   if(type==='medicine'){
     // Add medicine collection to S.patients for history tracking
@@ -4018,6 +4054,7 @@ async function submitAdd(){
       id:vid,rowIdx:S.patients.length+2,tab,ts,first,last,
       mobile:mob,location:loc,ptype,complaint,notes,
       status:'Waiting',doctorNote:'',amount:'',followup:'',
+      _session:true,
       isAppt:false,apptTime:'',source:S.addSrc,
       time:timeNow(),type:visitType,
       paymentCollected:false,dob
@@ -4046,7 +4083,7 @@ async function submitAdd(){
     // Push to local S.inquiries immediately
     if(!S.inquiries) S.inquiries=[];
     S.inquiries.unshift({
-      id:vid, ts, first, last:last||'', mobile:mob,
+      id:vid, ts, first, _session:true, last:last||'', mobile:mob,
       location:loc, query:complaint, notes,
       status:'No', detail:complaint
     });
@@ -4061,7 +4098,7 @@ async function submitAdd(){
         retryCount:0, actionHistory:'', resolvedAt:'',
         carriedOver:false, daysOverdue:0, calledAt:''
       };
-      S.tasks.push(cbTask);
+      cbTask._session=true;S.tasks.push(cbTask);
       shAppend(CFG.TABS.t,[cbTask.id,cbTask.createdAt,cbTask.due,cbTask.type,
         cbTask.name,cbTask.mobile,cbTask.detail,cbTask.status,
         'Both','',cbTask.linkedVisit,0,'','','No',0,'']);
