@@ -428,7 +428,7 @@ async function syncPatientRow(patient){
       patient.last||'',
       patient.location||'',
       patient.complaint||'',
-      (patient.ts||'').substring(0,10),
+      patient.ts ? (()=>{const d=parseTs(patient.ts);const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;})() : '',
       visits,
       patient.dob||''
     ];
@@ -466,7 +466,7 @@ async function syncPatientsTab(){
     p.last||'',
     p.location||'',
     p.complaint||'',
-    (p.ts||'').substring(0,10),
+    p.ts ? (()=>{const d=parseTs(p.ts);const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;})() : '',
     visits[p.mobile]||1,
     p.dob||''
   ]);
