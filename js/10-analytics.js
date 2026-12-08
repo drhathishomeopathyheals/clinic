@@ -95,6 +95,26 @@ function renderAnalytics(toggleHTML=''){
     Object.entries(_byType).sort((a,b)=>b[1]-a[1]).forEach(([type,count])=>{
       h+=`<div class="ana-row"><div class="ana-info"><div class="ana-name">${type}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(count/_maxF*100)}%;background:var(--blue)"></div></div></div><div class="ana-count" style="color:var(--blue)">${count}</div></div>`;
     });
+    // Individual cert cards
+    h+=`<div class="sl" style="margin:12px 0 6px">Issued certificates</div>`;
+    h+=`<div style="background:#fff;border-radius:var(--rl);overflow:hidden;border:0.5px solid var(--border)">`;
+    _fitP.forEach((f,i)=>{
+      h+=`<div style="padding:12px 14px${i>0?';border-top:1px solid var(--border)':''}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div style="font-size:14px;font-weight:600">${f.first} ${f.last}</div>
+            <div style="font-size:12px;color:var(--texts);margin-top:2px">${f.cert} · ${f.age}y ${f.sex||''}</div>
+            <div style="font-size:12px;color:var(--texts)">${f.mobile||''} ${f.aadhar?'· Aadhar: '+f.aadhar:''}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;margin-left:8px">
+            ${f.amount?`<div style="font-size:13px;font-weight:700;color:var(--greend)">₹${parseInt(f.amount).toLocaleString('en-IN')}</div>`:''}
+            <div style="font-size:11px;color:var(--texts)">${f.payStatus||''}</div>
+            <div style="font-size:11px;color:var(--texts)">${f.ts?f.ts.split(',')[0]:''}</div>
+          </div>
+        </div>
+      </div>`;
+    });
+    h+=`</div>`;
   }
   if(topL.length){h+=`<div><div class="sl">Top locations</div>`;topL.forEach(([l,n])=>{h+=`<div class="ana-row" onclick="showDrill('location','${l}')"><div class="ana-info"><div class="ana-name">${l}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxL*100)}%;background:var(--blue)"></div></div></div><div class="ana-count">${n}</div><div style="color:var(--texts);font-size:18px">›</div></div>`});h+=`</div>`;}
   h+=`</div>`;

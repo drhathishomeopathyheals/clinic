@@ -12,7 +12,7 @@ function recentHtml(){
   return S.patients.slice(0,6).map(p=>{
     const[bg,tc]=avColor(p.first);
     const upcoming=S.appointments.find(a=>a.mobile===p.mobile&&a.date>=todayStr()&&!a.checkedIn&&a.status!=='Cancelled');
-    return`<div class="qc" onclick="showP360('${p.id}')"><div style="display:flex;align-items:center;gap:10px"><div class="av" style="background:${bg};color:${tc};width:36px;height:36px;font-size:12px">${initials(p.first,p.last)}</div><div style="flex:1"><div style="font-size:14px;font-weight:600">${p.first} ${p.last}</div><div style="font-size:12px;color:var(--texts)">${p.mobile||'No mobile'}${upcoming?' · '+fmtDateSh(upcoming.date):''}</div></div>${p.isRepeat?'<span class="badge b-red">⚠️</span>':'<span class="badge b-blue">New</span>'}</div></div>`;
+    return`<div class="qc" onclick="showP360ByMob('${p.mobile}','${p.first} ${p.last}')"><div style="display:flex;align-items:center;gap:10px"><div class="av" style="background:${bg};color:${tc};width:36px;height:36px;font-size:12px">${initials(p.first,p.last)}</div><div style="flex:1"><div style="font-size:14px;font-weight:600">${p.first} ${p.last}</div><div style="font-size:12px;color:var(--texts)">${p.mobile||'No mobile'}${upcoming?' · '+fmtDateSh(upcoming.date):''}</div></div>${p.isRepeat?'<span class="badge b-red">⚠️</span>':'<span class="badge b-blue">New</span>'}</div></div>`;
   }).join('')||'<p style="font-size:13px;color:var(--texts)">No patients yet</p>';
 }
 
@@ -41,7 +41,7 @@ function doSearch(){
     results.forEach(p=>{
       const[bg,tc]=avColor(p.first);
       const upcoming=S.appointments.find(a=>a.mobile===p.mobile&&a.date>=todayStr()&&!a.checkedIn&&a.status!=='Cancelled');
-      h+=`<div class="qc" onclick="showP360('${p.id}')"><div style="display:flex;align-items:center;gap:10px"><div class="av" style="background:${bg};color:${tc};width:36px;height:36px;font-size:12px">${initials(p.first,p.last)}</div><div style="flex:1"><div style="font-size:14px;font-weight:600">${p.first} ${p.last}</div><div style="font-size:12px;color:var(--texts)">${p.mobile||''}${p.location?' · '+p.location:''}${upcoming?' · '+fmtDateSh(upcoming.date):''}</div></div>${p.isRepeat?'<span class="badge b-red">⚠️</span>':'<span class="badge b-blue">New</span>'}</div></div>`;
+      h+=`<div class="qc" onclick="showP360ByMob('${p.mobile}','${p.first} ${p.last}')"><div style="display:flex;align-items:center;gap:10px"><div class="av" style="background:${bg};color:${tc};width:36px;height:36px;font-size:12px">${initials(p.first,p.last)}</div><div style="flex:1"><div style="font-size:14px;font-weight:600">${p.first} ${p.last}</div><div style="font-size:12px;color:var(--texts)">${p.mobile||''}${p.location?' · '+p.location:''}${upcoming?' · '+fmtDateSh(upcoming.date):''}</div></div>${p.isRepeat?'<span class="badge b-red">⚠️</span>':'<span class="badge b-blue">New</span>'}</div></div>`;
     });
     if(isNum&&q.length===10){
       const appt=S.appointments.find(a=>a.mobile===q&&!a.checkedIn&&a.date===todayStr()&&a.status!=='Cancelled');

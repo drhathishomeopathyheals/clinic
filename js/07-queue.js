@@ -151,6 +151,7 @@ async function saveUpdate(){
 
 function updateSt(pid,ns){
   const p=S.patients.find(x=>x.id===pid);if(!p)return;
+  p.status=(p.status||'').trim(); // ensure no whitespace from sheet
   if(!VTRANS[p.status]?.includes(ns))return;
   p.status=ns;renderAll();updateBadges();
   const msgs={'Call In':`📢 ${p.first} called in`,'In Room':`🚪 ${p.first} now in room`,'Checked Out':`✅ ${p.first} checked out`,'Done':`✓ ${p.first} done`};

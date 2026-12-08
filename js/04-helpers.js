@@ -104,7 +104,7 @@ function renderSrcOpts(cid,sk){
   if(el.tagName==='SELECT'){
     const cur=S[sk]||'';
     el.innerHTML='<option value="">— How did they find us? —</option>'+
-      CFG.SRCS.map(s=>`<option value="${s}"${cur===s?' selected':''}>'+s+'</option>`).join('');
+      CFG.SRCS.map(s=>`<option value="${s}"${cur===s?' selected':''}>${s}</option>`).join('');
     el.onchange=()=>{S[sk]=el.value;};
   } else {
     el.innerHTML=CFG.SRCS.map(s=>`<button class="src-btn${S[sk]===s?' on':''}" onclick="selSrc('${cid}','${sk}','${s}')">${s}</button>`).join('');

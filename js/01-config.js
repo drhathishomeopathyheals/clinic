@@ -2,6 +2,7 @@
 
 let _toastTimer=null;
 let _uid=null; // current patient being updated/edited
+const VTRANS={Waiting:['Call In'],'Call In':['In Room','Waiting'],'In Room':['Checked Out'],'Checked Out':[],Done:['Checked Out']};
 
 const CACHE_VER='20261208075348'; // auto-replaced at build time — never edit manually
 
