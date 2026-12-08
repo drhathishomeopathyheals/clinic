@@ -8,7 +8,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 
 function nowTs(){return new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})}
 
-function todayStr(off=0){const d=new Date();d.setDate(d.getDate()+off);return d.toISOString().split('T')[0];}
+function todayStr(off=0){const d=new Date();d.setDate(d.getDate()+off);const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;}
 function yesterdayStr(){return todayStr(-1)}
 
 function timeNow(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}
@@ -32,11 +32,17 @@ function avColor(n){const c=[['#F3F4F6','#374151'],['#F3F4F6','#374151'],['#F3F4
 
 
 function todayPatients(){
-  const today=todayStr();
+  const today=todayStr(); // local date YYYY-MM-DD
   return S.patients.filter(p=>{
     if(!p.ts)return false;
-    // Always use parseTs — native Date() misreads en-IN D/M/YYYY as M/D/YYYY
-    try{const d=parseTs(p.ts);return d&&d.toISOString().split('T')[0]===today;}catch(e){return false;}
+    try{
+      const d=parseTs(p.ts);
+      // Compare LOCAL date — never use toISOString() which gives UTC date
+      const y=d.getFullYear();
+      const m=String(d.getMonth()+1).padStart(2,'0');
+      const dd=String(d.getDate()).padStart(2,'0');
+      return `${y}-${m}-${dd}`===today;
+    }catch(e){return false;}
   });
 }
 
@@ -74,6 +80,10 @@ function saveCache(){
 
 function parseTs(ts){
   if(!ts)return new Date(0);
+  // Handle M/DD/YYYY HH:MM:SS — Google Apps Script raw Date.toString() format
+  // e.g. "12/01/2026 20:10:04" = Dec 1 2026, or "12/08/2026 18:19:00" = Dec 8 2026
+  const usDatetime=ts.match(/^(\d{1,2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
+  if(usDatetime) return new Date(parseInt(usDatetime[3]),parseInt(usDatetime[1])-1,parseInt(usDatetime[2]),parseInt(usDatetime[4]),parseInt(usDatetime[5]));
   // Handle D/M/YYYY vs M/D/YYYY slash formats
   const slashMatch=ts.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if(slashMatch){
@@ -93,12 +103,15 @@ function parseTs(ts){
     if(hasLowerAMPM) return new Date(year,b-1,a);
     return new Date(year,a-1,b);
   }
-  // YYYY-MM-DD plain date — treat as LOCAL not UTC (new Date("2026-12-08") is UTC midnight = wrong day in IST)
+  // YYYY-MM-DD plain date — treat as LOCAL not UTC
   const isoDate=ts.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if(isoDate) return new Date(parseInt(isoDate[1]),parseInt(isoDate[2])-1,parseInt(isoDate[3]));
-  // Try ISO or other standard formats
+  // YYYY-MM-DDTHH:MM:SS (no Z) — local datetime, parse directly
+  const isoLocal=ts.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if(isoLocal) return new Date(parseInt(isoLocal[1]),parseInt(isoLocal[2])-1,parseInt(isoLocal[3]),parseInt(isoLocal[4]),parseInt(isoLocal[5]));
+  // Full UTC ISO string e.g. "2026-12-09T02:19:00.000Z" — convert to local
   let d=new Date(ts);
-  if(!isNaN(d.getTime()))return d;
+  if(!isNaN(d.getTime()))return d; // Date object — toLocalDate comparison handles timezone
   // "DD Mon YYYY" — e.g. "07 Dec 2026, 10:12 am" from nowTs()
   try{
     const m=ts.match(/(\d{1,2})\s+(\w+)\s+(\d{4})/);
