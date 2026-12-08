@@ -41,6 +41,22 @@ async function loadAll(){
       }));
       const sheetInqIds=new Set(S.inquiries.map(i=>i.id));
       sessionInqs.forEach(i=>{if(!sheetInqIds.has(i.id))S.inquiries.unshift(i);});
+      // Merge today's inquiries into S.patients so they show in queue
+      const today=todayStr();
+      const inqPatIds=new Set(S.patients.map(p=>p.id));
+      S.inquiries.forEach(i=>{
+        const iDate=i.ts?parseTs(i.ts).toISOString().split('T')[0]:'';
+        if(!inqPatIds.has(i.id)&&iDate===today){
+          S.patients.unshift({
+            id:i.id,rowIdx:0,tab:CFG.TABS.i,ts:i.ts,
+            first:i.first,last:i.last||'',mobile:i.mobile,
+            location:i.location||'',ptype:'Inquiry',complaint:i.query||'',
+            notes:i.notes||'',status:'Waiting',doctorNote:'',amount:'',
+            followup:'',isAppt:false,apptTime:'',source:'',
+            time:'',type:'Inquiry',paymentCollected:false,dob:''
+          });
+        }
+      });
     }
     if(tr.length){
       const sessionTasks=S.tasks.filter(t=>t._session);

@@ -437,7 +437,7 @@ async function submitAdd(){
       id:vid,rowIdx:S.patients.length+2,tab,ts,first,last:last||'',
       mobile:mob,location:loc,ptype:ptype,complaint,notes,
       status:'Waiting',doctorNote:'',amount:'',followup:'',
-      isAppt:false,apptTime:'',source:S.addSrc,
+      _session:true,isAppt:false,apptTime:'',source:S.addSrc,
       time:timeNow(),type:'Medicine',
       paymentCollected:false,dob
     });

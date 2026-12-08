@@ -93,6 +93,9 @@ function parseTs(ts){
     if(hasLowerAMPM) return new Date(year,b-1,a);
     return new Date(year,a-1,b);
   }
+  // YYYY-MM-DD plain date — treat as LOCAL not UTC (new Date("2026-12-08") is UTC midnight = wrong day in IST)
+  const isoDate=ts.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(isoDate) return new Date(parseInt(isoDate[1]),parseInt(isoDate[2])-1,parseInt(isoDate[3]));
   // Try ISO or other standard formats
   let d=new Date(ts);
   if(!isNaN(d.getTime()))return d;

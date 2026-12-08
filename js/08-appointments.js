@@ -285,7 +285,7 @@ async function checkInAppt(aid){
   const vid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');const ts=nowTs();
   const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||''];
   await shAppend(CFG.TABS.c,row);
-  S.patients.unshift({id:vid,rowIdx:S.patients.length+2,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
+  S.patients.unshift({id:vid,rowIdx:S.patients.length+2,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
   syncPatientRow({mobile:a.mobile,first:a.first,last:a.last,location:a.location||'',complaint:a.reason||'',ts,dob:''});
   calcRepeat();renderAll();updateBadges();
   if(S.stack.length)goBack();
