@@ -25,7 +25,7 @@ async function loadAll(){
       const sessionAppts=S.appointments.filter(a=>a._session);
       S.appointments=ar.filter(r=>r[0]&&r[0]!=='AppointmentID').map((r,i)=>({
         id:r[0],rowIdx:i+2,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
-        mobile:String(r[4]||''),location:r[5]||'',date:r[6]||'',slot:r[7]||'',
+        mobile:String(r[4]||''),location:r[5]||'',date:(r[6]||'').substring(0,10),slot:(r[7]||'').substring(0,5),
         reason:r[8]||'',bookedBy:r[9]||'',status:r[10]||'Booked',
         history:[],checkedIn:r[12]==='Yes',linkedVisit:r[13]||'',source:r[14]||''
       }));
