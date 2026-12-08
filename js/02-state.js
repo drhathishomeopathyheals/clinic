@@ -6,7 +6,19 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 
 
 
-function nowTs(){return new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})}
+function nowTs(){
+  const d=new Date();
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dd=String(d.getDate()).padStart(2,'0');
+  const mon=months[d.getMonth()];
+  const yyyy=d.getFullYear();
+  const hh=d.getHours();
+  const mm=String(d.getMinutes()).padStart(2,'0');
+  const ampm=hh>=12?'pm':'am';
+  const h12=hh%12||12;
+  // Format: "08-Dec-2026 07:37pm" — Sheets treats this as text, never auto-converts
+  return `${dd}-${mon}-${yyyy} ${String(h12).padStart(2,'0')}:${mm}${ampm}`;
+}
 
 function todayStr(off=0){const d=new Date();d.setDate(d.getDate()+off);const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;}
 function yesterdayStr(){return todayStr(-1)}
@@ -80,6 +92,15 @@ function saveCache(){
 
 function parseTs(ts){
   if(!ts)return new Date(0);
+  // "08-Dec-2026 07:37pm" — our safe text format that Sheets won't auto-convert
+  const safeTs=ts.match(/^(\d{2})-(\w{3})-(\d{4})\s+(\d{2}):(\d{2})(am|pm)$/i);
+  if(safeTs){
+    const months={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+    let h=parseInt(safeTs[4]);
+    if(safeTs[6].toLowerCase()==='pm'&&h!==12)h+=12;
+    if(safeTs[6].toLowerCase()==='am'&&h===12)h=0;
+    return new Date(parseInt(safeTs[3]),months[safeTs[2]],parseInt(safeTs[1]),h,parseInt(safeTs[5]));
+  }
   // Handle M/DD/YYYY HH:MM:SS — Google Apps Script raw Date.toString() format
   // e.g. "12/01/2026 20:10:04" = Dec 1 2026, or "12/08/2026 18:19:00" = Dec 8 2026
   const usDatetime=ts.match(/^(\d{1,2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
@@ -109,9 +130,16 @@ function parseTs(ts){
   // YYYY-MM-DDTHH:MM:SS (no Z) — local datetime, parse directly
   const isoLocal=ts.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if(isoLocal) return new Date(parseInt(isoLocal[1]),parseInt(isoLocal[2])-1,parseInt(isoLocal[3]),parseInt(isoLocal[4]),parseInt(isoLocal[5]));
-  // Full UTC ISO string e.g. "2026-12-09T02:19:00.000Z" — convert to local
+  // Full UTC ISO string e.g. "2026-12-09T02:19:00.000Z"
+  // Must extract LOCAL date using IST offset (+5:30 = 330 mins)
   let d=new Date(ts);
-  if(!isNaN(d.getTime()))return d; // Date object — toLocalDate comparison handles timezone
+  if(!isNaN(d.getTime())){
+    // Convert UTC to IST by adding 5:30
+    const IST_OFFSET=330; // minutes
+    const istMs=d.getTime()+(IST_OFFSET*60000);
+    const ist=new Date(istMs);
+    return new Date(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate(),ist.getUTCHours(),ist.getUTCMinutes());
+  }
   // "DD Mon YYYY" — e.g. "07 Dec 2026, 10:12 am" from nowTs()
   try{
     const m=ts.match(/(\d{1,2})\s+(\w+)\s+(\d{4})/);

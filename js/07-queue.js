@@ -166,7 +166,7 @@ function lastVisitMap(patients){
   patients.forEach(p=>{
     if(!p.mobile||p.followup==='none')return;
     try{
-      const d=new Date(p.ts);if(isNaN(d))return;
+      const d=parseTs(p.ts);if(!d||isNaN(d.getTime()))return;
       // Don't use today's visits as "last visit" for win-back purposes
       if(d.toISOString().split('T')[0]===todayD)return;
       if(!lv[p.mobile]||d>lv[p.mobile].date)lv[p.mobile]={date:d,patient:p};

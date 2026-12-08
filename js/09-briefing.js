@@ -75,7 +75,7 @@ function renderBriefing(){
   if(unclosed.length||pendingPay.length){
     h+=`<div class="bsec-hdr fire">🔴 Urgent — action needed now (${urgentCount})</div>`;
     unclosed.forEach(p=>{
-      const isOld=!(p.ts||'').startsWith(today);
+      const isOld=(()=>{try{const d=parseTs(p.ts||'');const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`!==today;}catch(e){return false;}})();
       const statusLabel=p.status==='In Room'?'Still with doctor':'Called in — not seen yet';
       const actionBtn=p.status==='In Room'
         ?`<button class="btn bgrs bxs" onclick="gotoTab('queue')">Go to queue →</button>`

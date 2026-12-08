@@ -134,10 +134,10 @@ function renderTab(){
 function updateBadges(){
   // Queue badge: patients actively in queue (Waiting + Call In + In Room)
   const today=todayStr();
-  const qCount=S.patients.filter(p=>
-    (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room')&&
-    (p.ts||'').startsWith(today)
-  ).length;
+  const qCount=S.patients.filter(p=>{
+    if(!(p.status==='Waiting'||p.status==='Call In'||p.status==='In Room'))return false;
+    try{const d=parseTs(p.ts||'');const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`===today;}catch(e){return false;}
+  }).length;
   const qEl=document.getElementById('nb-q');
   if(qEl){qEl.style.display=qCount>0?'flex':'none';qEl.textContent=qCount;}
 
@@ -148,7 +148,10 @@ function updateBadges(){
     t.type!=='Google Review'
   ).length;
   const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In').length;
-  const payments=S.patients.filter(p=>(p.status==='Done'||p.status==='Checked Out')&&p.amount&&!p.paymentCollected&&(p.ts||'').startsWith(today)).length;
+  const payments=S.patients.filter(p=>{
+    if(!((p.status==='Done'||p.status==='Checked Out')&&p.amount&&!p.paymentCollected))return false;
+    try{const d=parseTs(p.ts||'');const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`===today;}catch(e){return false;}
+  }).length;
   const brCount=tasks+unclosed+payments;
   const brEl=document.getElementById('nb-br');
   if(brEl){brEl.style.display=brCount>0?'flex':'none';brEl.textContent=brCount;}
@@ -200,7 +203,7 @@ function setupPAC(inputId, opts){
       const name = (p.first+' '+p.last).toLowerCase();
       const mob = (p.mobile||'').replace(/\s/g,'');
       if(name.includes(q) || mob.includes(q)){
-        if(!seen[mob] || new Date(p.ts) > new Date(seen[mob].ts)) seen[mob] = p;
+        if(!seen[mob] || parseTs(p.ts) > parseTs(seen[mob].ts)) seen[mob] = p;
       }
     });
     const results = Object.values(seen).slice(0,8);

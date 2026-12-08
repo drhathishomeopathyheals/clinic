@@ -11,7 +11,7 @@ function renderHome(){
     <button class="dt-btn${S.homeView==='yesterday'?' on':''}" onclick="S.homeView='yesterday';renderHome()">Yesterday</button>
   </div>`;
   if(S.homeView==='yesterday'){
-    const ydStart=new Date(yesterday);const ydEnd=new Date(yesterday);ydEnd.setDate(ydEnd.getDate()+1);const ypts=S.patients.filter(p=>{try{const d=new Date(p.ts);return d>=ydStart&&d<ydEnd}catch(e){return false}});
+    const ydStart=new Date(yesterday);const ydEnd=new Date(yesterday);ydEnd.setDate(ydEnd.getDate()+1);const ypts=S.patients.filter(p=>{try{const d=parseTs(p.ts);return d>=ydStart&&d<ydEnd}catch(e){return false}});
     const ydone=ypts.filter(p=>p.status==='Done'||p.status==='Checked Out');
     const yrev=ypts.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
     const ynew=ypts.filter(p=>!p.isRepeat).length;
@@ -271,7 +271,7 @@ function searchAddPatient(q){
 }
 
 function fillAddPatient(mobile){
-  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0];
+  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts))[0];
   if(!p)return;
   document.getElementById('a-first').value=p.first||'';
   document.getElementById('a-last').value=p.last||'';

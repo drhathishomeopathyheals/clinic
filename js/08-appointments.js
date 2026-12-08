@@ -131,7 +131,7 @@ function searchBookPatient(q, date){
 }
 
 function fillBookPatient(mobile, date){
-  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0];
+  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts))[0];
   if(!p)return;
   document.getElementById('bk-first').value=p.first||'';
   document.getElementById('bk-last').value=p.last||'';

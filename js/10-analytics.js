@@ -200,7 +200,7 @@ function renderPatientDirectory(){
   S.patients.forEach(p => {
     const mob = (p.mobile||'').trim();
     if(!mob) return;
-    if(!map[mob] || new Date(p.ts) > new Date(map[mob].ts)) map[mob] = p;
+    if(!map[mob] || parseTs(p.ts) > parseTs(map[mob].ts)) map[mob] = p;
     visits[mob] = (visits[mob]||0) + 1;
   });
 
@@ -217,7 +217,7 @@ function renderPatientDirectory(){
   }
 
   // Sort by last visit desc
-  patients.sort((a,b) => new Date(b.ts) - new Date(a.ts));
+  patients.sort((a,b) => parseTs(b.ts) - parseTs(a.ts));
 
   const total = Object.keys(map).length;
   el.innerHTML = patients.length === 0
@@ -446,7 +446,7 @@ async function syncPatientsTab(){
   S.patients.forEach(p => {
     const mob = (p.mobile||'').trim();
     if(!mob) return;
-    if(!map[mob] || new Date(p.ts) > new Date(map[mob].ts)){
+    if(!map[mob] || parseTs(p.ts) > parseTs(map[mob].ts)){
       map[mob] = p;
     }
   });
@@ -459,7 +459,7 @@ async function syncPatientsTab(){
   // Build rows — clear and rewrite entire tab
   const rows = Object.values(map).sort((a,b) => {
     // Sort by last visit descending
-    return new Date(b.ts) - new Date(a.ts);
+    return parseTs(b.ts) - parseTs(a.ts);
   }).map(p => [
     p.mobile,
     p.first||'',

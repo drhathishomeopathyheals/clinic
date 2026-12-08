@@ -644,7 +644,7 @@ function intentReminders(){
 function intentLapsed(){
   const lapsed = S.patients.filter(p=>{
     if(!p.ts||p.ptype==='New Patient') return false;
-    const days = (Date.now()-new Date(p.ts).getTime())/86400000;
+    const days = (Date.now()-parseTs(p.ts).getTime())/86400000;
     return days>=CFG.LAPSED_DAYS && !S.lapsedDismissed?.has(p.mobile) && !S.appointments.some(a=>a.mobile===p.mobile&&a.date>=todayStr());
   });
   const unique = [...new Map(lapsed.map(p=>[p.mobile,p])).values()];
