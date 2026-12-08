@@ -130,15 +130,25 @@ function parseTs(ts){
   // YYYY-MM-DDTHH:MM:SS (no Z) — local datetime, parse directly
   const isoLocal=ts.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if(isoLocal) return new Date(parseInt(isoLocal[1]),parseInt(isoLocal[2])-1,parseInt(isoLocal[3]),parseInt(isoLocal[4]),parseInt(isoLocal[5]));
-  // Full UTC ISO string e.g. "2026-12-09T02:19:00.000Z"
-  // Must extract LOCAL date using IST offset (+5:30 = 330 mins)
+  // Full UTC ISO string e.g. "2026-12-09T03:58:00.000Z"
+  // Use Intl to get the correct local date in Asia/Calcutta timezone
   let d=new Date(ts);
   if(!isNaN(d.getTime())){
-    // Convert UTC to IST by adding 5:30
-    const IST_OFFSET=330; // minutes
-    const istMs=d.getTime()+(IST_OFFSET*60000);
-    const ist=new Date(istMs);
-    return new Date(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate(),ist.getUTCHours(),ist.getUTCMinutes());
+    try{
+      // Get date parts in IST using Intl — works on all modern browsers
+      const parts=new Intl.DateTimeFormat('en-IN',{
+        timeZone:'Asia/Calcutta',
+        year:'numeric',month:'2-digit',day:'2-digit',
+        hour:'2-digit',minute:'2-digit',hour12:false
+      }).formatToParts(d);
+      const p={};
+      parts.forEach(x=>{if(x.type!=='literal')p[x.type]=parseInt(x.value);});
+      return new Date(p.year,p.month-1,p.day,p.hour,p.minute);
+    }catch(e){
+      // Fallback: add IST offset manually
+      const ist=new Date(d.getTime()+330*60000);
+      return new Date(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate(),ist.getUTCHours(),ist.getUTCMinutes());
+    }
   }
   // "DD Mon YYYY" — e.g. "07 Dec 2026, 10:12 am" from nowTs()
   try{

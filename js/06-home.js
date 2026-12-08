@@ -255,7 +255,7 @@ function searchAddPatient(q){
   if(!q||q.length<2){res.innerHTML='';return;}
   q=q.toLowerCase();
   const hits=S.patients.filter(p=>{
-    const mob=(p.mobile||'').replace(/\s/g,'');
+    const mob=String(p.mobile||'').replace(/\s/g,'');
     const name=(p.first+' '+p.last).toLowerCase();
     return mob.includes(q)||name.includes(q);
   });

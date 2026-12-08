@@ -23,7 +23,7 @@ function doSearch(){
   const isNum=/^\d+$/.test(q);
   calcRepeat();
   const results=S.patients.filter(p=>{
-    const mob=(p.mobile||'').replace(/\s/g,'');
+    const mob=String(p.mobile||'').replace(/\s/g,'');
     const name=(p.first+' '+p.last).toLowerCase();
     const complaint=(p.complaint||'').toLowerCase();
     return mob.includes(q)||name.includes(q)||complaint.includes(q);

@@ -10,7 +10,7 @@ async function loadAll(){
       const sessionPts=S.patients.filter(p=>p._session);
       S.patients=cr.filter(r=>r[0]&&r[0]!=='VisitID').map((r,i)=>({
         id:r[0],rowIdx:i+2,tab:CFG.TABS.c,ts:r[1]||'',
-        first:r[2]||'',last:r[3]||'',mobile:r[4]||'',location:r[5]||'',
+        first:r[2]||'',last:r[3]||'',mobile:String(r[4]||''),location:r[5]||'',
         ptype:r[6]||'New Patient',complaint:r[7]||'',notes:r[8]||'',
         status:(r[9]||'Waiting').trim(),doctorNote:r[10]||'',amount:r[11]||'',
         followup:r[12]||'',isAppt:r[14]==='Yes',apptTime:(()=>{const v=String(r[15]||'');const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:r[17]||'',
@@ -25,7 +25,7 @@ async function loadAll(){
       const sessionAppts=S.appointments.filter(a=>a._session);
       S.appointments=ar.filter(r=>r[0]&&r[0]!=='AppointmentID').map((r,i)=>({
         id:r[0],rowIdx:i+2,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
-        mobile:r[4]||'',location:r[5]||'',date:r[6]||'',slot:r[7]||'',
+        mobile:String(r[4]||''),location:r[5]||'',date:r[6]||'',slot:r[7]||'',
         reason:r[8]||'',bookedBy:r[9]||'',status:r[10]||'Booked',
         history:[],checkedIn:r[12]==='Yes',linkedVisit:r[13]||'',source:r[14]||''
       }));
@@ -36,7 +36,7 @@ async function loadAll(){
       const sessionInqs=(S.inquiries||[]).filter(i=>i._session);
       S.inquiries=ir.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
         id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
-        mobile:r[4]||'',location:r[5]||'',query:r[6]||'',
+        mobile:String(r[4]||''),location:r[5]||'',query:r[6]||'',
         notes:r[9]||'',status:r[8]||'No',detail:r[6]||''
       }));
       const sheetInqIds=new Set(S.inquiries.map(i=>i.id));
@@ -77,7 +77,7 @@ async function loadAll(){
         // Add to S.patients as medicine type entries for history tracking
         const medRows=mr.filter(r=>r[0]&&r[0]!=='VisitID').map(r=>({
           id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
-          mobile:r[4]||'',complaint:r[5]||'',location:r[6]||'',
+          mobile:String(r[4]||''),complaint:r[5]||'',location:r[6]||'',
           amount:r[7]||'',type:'Medicine',ptype:'Medicine Collection',
           status:'Done',rowIdx:0
         }));
@@ -201,7 +201,7 @@ function setupPAC(inputId, opts){
     const seen = {};
     S.patients.forEach(p => {
       const name = (p.first+' '+p.last).toLowerCase();
-      const mob = (p.mobile||'').replace(/\s/g,'');
+      const mob = String(p.mobile||'').replace(/\s/g,'');
       if(name.includes(q) || mob.includes(q)){
         if(!seen[mob] || parseTs(p.ts) > parseTs(seen[mob].ts)) seen[mob] = p;
       }
