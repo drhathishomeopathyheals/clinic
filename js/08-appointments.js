@@ -1,0 +1,424 @@
+// 08-APPOINTMENTS.JS
+
+function renderCalendar(){
+  const el=document.getElementById('appts-cnt');if(!el)return;
+  // Week strip
+  let wh='';
+  for(let i=0;i<7;i++){
+    const d=todayStr(i);
+    const hasA=S.appointments.some(a=>a.date===d&&a.status!=='Cancelled');
+    const isT=d===todayStr(),isSel=d===S.calDate;
+    wh+=`<div class="cal-day${isT?' today':''}${isSel&&!isT?' sel':''}${hasA?' has':''}" onclick="selCalD('${d}')">
+      <div class="cal-dn">${new Date(d+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short'})}</div>
+      <div class="cal-num">${new Date(d+'T12:00:00').getDate()}</div>
+    </div>`;
+  }
+  document.getElementById('cw').innerHTML=wh;
+  // Slots — PLAIN TABLES, NO FANCY CSS
+  function slotsHtml(slots,label){
+    let h=`<div class="slot-section-hdr">${label}</div>`;
+    slots.forEach(slot=>{
+      const a=S.appointments.find(x=>x.date===S.calDate&&x.slot===slot&&x.status!=='Cancelled'&&!x.checkedIn);
+      if(a){
+        const cls=a.status==='Confirmed'?'cf':'uc';
+        h+=`<div class="slot-item" onclick="showApptDetail('${a.id}')">
+          <div class="slot-t ${cls}">${CFG.SL[slot]||slot}</div>
+          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}</div><div class="slot-d">${a.reason||''}</div></div>
+          <span class="slot-pill ${cls}">${a.status}</span>
+        </div>`;
+      } else {
+        h+=`<div class="slot-item" onclick="openBookM('','','','${S.calDate}','${slot}')">
+          <div class="slot-t av" style="color:var(--blue);font-weight:600">${CFG.SL[slot]||slot}</div>
+          <div class="slot-av" style="color:var(--blue);font-weight:500">+ Book</div>
+          <div style="color:var(--blue)">›</div>
+        </div>`;
+      }
+    });
+    return h;
+  }
+  el.innerHTML=`<div style="background:#fff;padding:0 16px 16px">${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}</div>`;
+  updateDates();
+}
+
+  function slotsHtml(slots,label){
+    let h=`<div class="slot-section-hdr">${label}</div>`;
+    slots.forEach(slot=>{
+      const a=S.appointments.find(x=>x.date===S.calDate&&x.slot===slot&&x.status!=='Cancelled'&&!x.checkedIn);
+      if(a){
+        const cls=a.status==='Confirmed'?'cf':'uc';
+        h+=`<div class="slot-item" onclick="showApptDetail('${a.id}')">
+          <div class="slot-t ${cls}">${CFG.SL[slot]||slot}</div>
+          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}</div><div class="slot-d">${a.reason||''}</div></div>
+          <span class="slot-pill ${cls}">${a.status}</span>
+        </div>`;
+      } else {
+        h+=`<div class="slot-item" onclick="openBookM('','','','${S.calDate}','${slot}')">
+          <div class="slot-t av" style="color:var(--blue);font-weight:600">${CFG.SL[slot]||slot}</div>
+          <div class="slot-av" style="color:var(--blue);font-weight:500">+ Book</div>
+          <div style="color:var(--blue)">›</div>
+        </div>`;
+      }
+    });
+    return h;
+  }
+
+function selCalD(d){S.calDate=d;renderCalendar()}
+
+
+function openApptBooking(date, slot, prefillMob=''){
+  // Open booking form pre-filled with date+slot
+  // Smart: if mobile entered and found → ask followup/medicine vs new consultation
+  S.bkSlot=slot||'';
+  const bkCnt=document.getElementById('book-mov-cnt');
+  if(!bkCnt)return;
+  const d=date||todayStr();
+  bkCnt.innerHTML=`
+    <h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:12px">Book appointment</h2>
+    <div class="fg">
+      <label class="fl">Date</label>
+      <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+        <button class='btn bo bsm bk-day-btn' onclick='setBkD(0)'>Today</button>
+        <button class='btn bo bsm bk-day-btn' onclick='setBkD(1)'>Tomorrow</button>
+        <button class='btn bo bsm bk-day-btn' onclick='setBkD(2)'>Day after</button>
+      </div>
+      <input class="fi" id="bk-date" type="date" min="${todayStr()}" value="${d}" 
+        style="color-scheme:light" onchange="setBkDate(this.value)">
+    </div>
+    <div class="pt-search-wrap" style="margin-bottom:12px">
+      <label>Search existing patient (or fill below for new)</label>
+      <input class="fi" id="bk-srch" type="search" inputmode="text" autocomplete="off" autocapitalize="words"
+        placeholder="Name or mobile…" data-date="${d}" oninput="searchBookPatientDebounced(this.value,this.dataset.date)">
+      <div id="bk-srch-results"></div>
+      <div id="bk-type-sugg" style="display:none"></div>
+    </div>
+    <div class="fg"><label class="fl">Morning slots (11am–1pm)</label><div class="slots" id="bk-m"></div></div>
+    <div class="fg"><label class="fl">Evening slots (6:30pm–9pm)</label><div class="slots" id="bk-e"></div></div>
+    <div class="fg"><label class="fl">First name * <span class="badge b-green" id="bk-repeat-badge" style="display:none;font-size:10px"></span></label><input class="fi" id="bk-first" type="text" enterkeyhint="next" placeholder="Type name or mobile to search…" autocomplete="off"></div>
+    <div class="fg"><label class="fl">Surname</label><input class="fi" id="bk-last" type="text" enterkeyhint="next"></div>
+    <div class="fg"><label class="fl">Mobile</label><input class="fi" id="bk-mob" type="tel" maxlength="10" placeholder="10 digits"></div>
+    <div class="fg"><label class="fl">Location</label><input class="fi" id="bk-loc" type="text" enterkeyhint="next" placeholder="Area"></div>
+    <div class="fg"><label class="fl">Chief complaint / Reason</label><input class="fi" id="bk-reason" type="text" placeholder="e.g. Hairfall follow-up"></div>
+    <div id="bk-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
+    <button class="btn bp bfl" style="padding:14px;font-size:var(--fs-base)" onclick="confirmBook()">Confirm booking</button>
+    <button class="btn bo bfl" style="margin-top:8px" onclick="closeM('book-mov')">Cancel</button>`;
+  document.getElementById('book-mov').classList.add('on');
+  setTimeout(()=>{
+    const sc=document.querySelector('#book-mov .mcnt');
+    if(sc){sc.scrollTop=0;}
+    renderBkSlots(d);
+    // Pre-select slot if passed
+    if(slot)selBkSlot(slot);
+  },30);
+}
+
+function searchBookPatient(q, date){
+  const res=document.getElementById('bk-srch-results');
+  if(!res||!q||q.length<2){if(res)res.innerHTML='';return;}
+  q=q.toLowerCase();
+  const hits=S.patients.filter(p=>{
+    const mob=(p.mobile||'').replace(/\s/g,'');
+    const name=(p.first+' '+p.last).toLowerCase();
+    return mob.includes(q)||name.includes(q);
+  });
+  const seen={};const unique=[];
+  hits.forEach(p=>{if(!seen[p.mobile]){seen[p.mobile]=true;unique.push(p);}});
+  if(!unique.length){res.innerHTML='<div class="pt-sr-row" style="color:var(--texts)">No matches</div>';return;}
+  res.innerHTML=unique.slice(0,5).map(p=>`
+    <div class="pt-sr-row" onclick="fillBookPatient('${p.mobile}','${date}')">
+      <div class="pt-sr-name">${p.first} ${p.last}</div>
+      <div class="pt-sr-det">${p.mobile} · ${p.location||'—'} · Last: ${(p.ts||'').split(',')[0]}</div>
+    </div>`).join('');
+}
+
+function fillBookPatient(mobile, date){
+  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0];
+  if(!p)return;
+  document.getElementById('bk-first').value=p.first||'';
+  document.getElementById('bk-last').value=p.last||'';
+  document.getElementById('bk-mob').value=p.mobile||'';
+  document.getElementById('bk-loc').value=p.location||'';
+  document.getElementById('bk-reason').value=p.complaint||'';
+  document.getElementById('bk-srch-results').innerHTML='';
+  document.getElementById('bk-srch').value=p.first+' '+p.last;
+  toast('✓ Filled from '+p.first+'\'s last visit');
+  // Show visit type suggestion
+  const reas=document.getElementById('bk-reason');
+  const suggWrap=document.getElementById('bk-type-sugg');
+  if(suggWrap){
+    const visits=S.patients.filter(x=>x.mobile===mobile);
+    const isRepeat=visits.length>1;
+    suggWrap.innerHTML=isRepeat
+      ?`<div class="alert al-b" style="margin-bottom:8px">Repeat patient · ${visits.length} visits · Last: ${(p.ts||'').split(',')[0]}</div>`
+      :`<div class="alert al-g" style="margin-bottom:8px">New patient · First visit</div>`;
+    suggWrap.style.display='block';
+  }
+}
+
+async function confirmBook(){
+  if(S._bookingInProgress)return;
+  S._bookingInProgress=true;
+  toast('📅 Booking…');
+  const confirmBtn=document.querySelector('#book-mov button[onclick*="confirmBook"]');
+  if(confirmBtn){confirmBtn.disabled=true;confirmBtn.textContent='Booking…';}
+  const first=(document.getElementById('bk-first')?.value||'').trim();
+  const last=(document.getElementById('bk-last')?.value||'').trim();
+  const mob=(document.getElementById('bk-mob')?.value||'').trim();
+  const loc=(document.getElementById('bk-loc')?.value||'').trim();
+  const date=document.getElementById('bk-date')?.value||todayStr(1);
+  const reason=(document.getElementById('bk-reason')?.value||'').trim();
+  const errEl=document.getElementById('bk-err');
+  if(!first){errEl.textContent='Please enter patient name';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  if(!date||!S.bkSlot){errEl.textContent='Please select date and time slot';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  if(mob&&mob.length!==10){errEl.textContent='Mobile must be 10 digits';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  if(date<todayStr()){errEl.textContent='Cannot book in the past';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  if(S.appointments.some(a=>a.date===date&&a.slot===S.bkSlot&&a.status!=='Cancelled'&&!a.checkedIn)){errEl.textContent='This slot is already booked';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  errEl.style.display='none';
+  
+  const aid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');const bookedAt=nowTs();
+  const row=[aid,bookedAt,first,last,mob,loc,date,S.bkSlot,reason,'Clinic','Booked','','No','',S.bkSrc];
+  await shAppend(CFG.TABS.a,row);
+  S.appointments.push({id:aid,rowIdx:S.appointments.length+2,bookedAt,first,last,mobile:mob,location:loc,date,slot:S.bkSlot,reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,source:S.bkSrc});
+  const task={id:uid(),createdAt:bookedAt,due:todayStr(0),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
+  S.tasks.push(task);
+  const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
+  if(_tR?.rowIdx) task.rowIdx=_tR.rowIdx;
+  
+  const bookedSlot=S.bkSlot;
+  haptic();
+  closeM('book-mov');
+  S.bkSlot='';
+  S._bookingInProgress=false;
+  S.calDate=date;
+  renderAll();updateBadges();
+  toast(`✅ Slot booked — ${first||'Patient'} · ${fmtDateSh(date)} at ${CFG.SL[bookedSlot]||bookedSlot||'—'}`);
+  updateBadges(); if(S.tab==='briefing')renderBriefing();
+}
+
+function showApptDetail(aid){
+  const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  pushScr('scr-ad');
+  document.getElementById('ad-title').textContent=`${a.first} ${a.last}`;
+  document.getElementById('ad-bc').innerHTML=`<span onclick="goBack()">Appointments</span> › <span>${a.first} ${a.last}</span>`;
+  
+  const waC=a.mobile?waLink(a.mobile,`Hi ${a.first}! Confirming your appointment with '+CFG.NAME+' on ${fmtDateSh(a.date)} at ${CFG.SL[a.slot]||a.slot}. See you then! 📅`):'';
+  const isCancelled=a.status==='Cancelled'||a.status==='No Show';
+  const isToday=a.date===todayStr();
+  const statusBadge=`<span class="badge ${a.status==='Confirmed'?'b-green':a.status==='Cancelled'||a.status==='No Show'?'b-grey':'b-amber'}">${a.status}</span>`;
+
+  document.getElementById('ad-cnt').innerHTML=`
+    <div style="background:#fff;border-radius:var(--rl);padding:16px;margin-bottom:10px;box-shadow:var(--sh)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+        <div>
+          <div style="font-size:17px;font-weight:700">${a.first} ${a.last}</div>
+          <div style="font-size:13px;color:var(--texts)">${[a.location,a.reason].filter(Boolean).join(' · ')}</div>
+        </div>
+        ${statusBadge}
+      </div>
+      <div style="background:var(--bg);border-radius:var(--r);padding:12px;font-size:14px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:var(--texts)">Date</span><span style="font-weight:600">${fmtDate(a.date)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:var(--texts)">Time</span><span style="font-weight:600">${CFG.SL[a.slot]||a.slot}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--texts)">Reason</span><span style="font-weight:600">${a.reason||'—'}</span></div>
+      </div>
+
+      ${isCancelled?`
+        <div style="font-size:13px;color:var(--texts);margin-bottom:12px">
+          ${a.status==='Cancelled'?'Appointment cancelled.':'Patient did not show up.'}
+        </div>
+        <button class="btn bbl bsm" onclick="updApptSt('${a.id}','Booked')">↩ Reactivate appointment</button>
+      `:`
+        <!-- Primary actions -->
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          ${a.mobile?`<a href="tel:${a.mobile}" class="btn br bsm" style="text-decoration:none">📞 ${fmtMob(a.mobile)}</a>`:''}
+          ${a.mobile?`<button class="btn bred bsm" onclick="showCallOutcome('appt','${a.id}')">↓ Log call outcome</button>`:''}
+          ${waC?`<a href="${waC}" class="btn bgr bsm" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA confirm
+          </a>`:''}
+        </div>
+
+        <!-- Call outcome dropdown — rendered by showCallOutcome() -->
+        <div class="cc-outcome" id="cc-outcome-${a.id}"></div>
+        <div id="nudge-btc-${a.id}"></div>
+
+        <!-- Status actions -->
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${a.status!=='Confirmed'?`<button class="btn bgr bsm" onclick="updApptSt('${a.id}','Confirmed')">✓ Mark confirmed</button>`:''}
+          <button class="btn bam bsm" onclick="openRs('${a.id}')">↩ Reschedule</button>
+          ${isToday&&!a.checkedIn?`<button class="btn br bsm" onclick="checkInAppt('${a.id}')">Check in → queue</button>`:''}
+          <button class="btn bsl bsm" onclick="updApptSt('${a.id}','No Show')" style="color:var(--amber)">No show</button>
+          <button class="btn bsl bsm" onclick="updApptSt('${a.id}','Cancelled')" style="color:var(--red)">Cancel</button>
+        </div>
+      `}
+    </div>
+    ${a.mobile?`<button class="btn bbl bfl" onclick="showP360ByMob('${a.mobile}')">View full patient history</button>`:''}`;
+}
+
+async function updApptSt(aid,st){
+  const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  const prev=a.status;a.status=st;
+  if(!a.history)a.history=[];
+  a.history.push({from:prev,to:st,at:nowTs()});
+  if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,st);}
+  if(st==='No Show'){
+    const task={id:uid(),createdAt:nowTs(),due:todayStr(0),type:'No show',name:`${a.first} ${a.last}`,mobile:a.mobile,detail:`Missed appt ${fmtDateSh(a.date)} ${a.slot}`,status:'Pending',linkedAppt:a.id,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
+    S.tasks.push(task);
+    shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
+  }
+  haptic();
+  const msgs={'Confirmed':'✅ Appointment confirmed','No Show':'⚠️ Marked as no show','Cancelled':'❌ Appointment cancelled','Booked':'↩ Appointment reactivated'};
+  toast(msgs[st]||`Status updated to ${st}`);
+  renderAll();updateBadges();
+  showApptDetail(aid);
+}
+
+async function checkInAppt(aid){
+  const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  if(a.checkedIn){toast('Already checked in');return;}
+  if(a.status==='Cancelled'){toast('Cannot check in — appointment was cancelled');return;}
+  a.checkedIn=true;a.status='Completed';
+  haptic();
+  // Optimistic — update UI immediately
+  renderAll();updateBadges();
+  toast(`✅ ${a.first} ${a.last} checked in → added to queue`);
+  if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,'Completed');shPut(CFG.TABS.a,`M${a.rowIdx}`,'Yes');}
+  calcRepeat();
+  const isRepeat=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
+  const vid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');const ts=nowTs();
+  const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||''];
+  await shAppend(CFG.TABS.c,row);
+  S.patients.unshift({id:vid,rowIdx:S.patients.length+2,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
+  syncPatientRow({mobile:a.mobile,first:a.first,last:a.last,location:a.location||'',complaint:a.reason||'',ts,dob:''});
+  calcRepeat();renderAll();updateBadges();
+  if(S.stack.length)goBack();
+}
+
+function openBookM(mob='',first='',last='',date='',slot=''){
+  // Route through openApptBooking which correctly builds form into book-mov-cnt
+  openApptBooking(date||todayStr(1), slot);
+  // Pre-fill patient data if provided
+  setTimeout(()=>{
+    if(mob){const m=document.getElementById('bk-mob');if(m)m.value=mob;}
+    if(first){const f=document.getElementById('bk-first');if(f)f.value=first;}
+    if(last){const l=document.getElementById('bk-last');if(l)l.value=last;}
+    if(date){const d=document.getElementById('bk-date');if(d)d.value=date;}
+    if(slot){S.bkSlot=slot;}
+  },50);
+}
+
+function bkMobCheck(){
+  const mob=document.getElementById('bk-mob').value.trim();
+  if(mob.length===10){
+    const k=S.patients.find(p=>p.mobile===mob);
+    const el=document.getElementById('bk-pt-hint');
+    if(!el)return;
+    if(k){el.textContent=`${k.first} ${k.last} · ${k.isRepeat?'⚠️ Repeat':'New'}`;el.style.display='block';}
+    else el.style.display='none';
+  }
+}
+
+function renderBkSlots(date){
+  const sf=slot=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===slot&&a.status!=='Cancelled'&&!a.checkedIn);const isSel=slot===S.bkSlot;return`<button class="slot${taken?' booked':''}${isSel&&!taken?' on':''}" data-slot="${slot}" onclick="selBkSlot('${slot}')" ${taken?'disabled':''}>${CFG.SL[slot]||slot}</button>`};
+  document.getElementById('bk-m').innerHTML=CFG.MS.map(sf).join('');
+  document.getElementById('bk-e').innerHTML=CFG.ES.map(sf).join('');
+}
+
+function selBkSlot(s){S.bkSlot=s;document.querySelectorAll('#book-mov .slot').forEach(b=>b.classList.toggle('on',b.dataset.slot===s))}
+
+
+function setBkDate(val){
+  // Called when user picks a date directly from the calendar
+  S.bkSlot='';
+  renderBkSlots(val);
+  // Clear day button highlights — custom date selected
+  document.querySelectorAll('#book-mov .bk-day-btn').forEach(b=>b.classList.remove('on'));
+  // Update date display
+  const dp=document.getElementById('bk-date-preview');
+  if(dp)dp.textContent=fmtDateSh(val);
+}
+
+function setBkD(off){
+  // Also update bk-date if it exists in dynamic form
+  
+  const d=todayStr(off);
+  const bkDateEl=document.getElementById('bk-date');
+  if(bkDateEl)bkDateEl.value=d;
+  S.bkSlot='';
+  // Highlight selected day button
+  document.querySelectorAll('#book-mov .bk-day-btn').forEach((b,i)=>{
+    b.classList.toggle('on',i===off);
+  });
+  renderBkSlots(d);
+}
+
+function openRs(aid){
+  S.rsAid=aid;S.rsSlot='';
+  const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  document.getElementById('rs-title').textContent=`Reschedule — ${a.first} ${a.last}`;
+  document.getElementById('rs-cur').textContent=`Current: ${fmtDateSh(a.date)} at ${CFG.SL[a.slot]||a.slot}`;
+  document.getElementById('rs-date').value=todayStr(1);document.getElementById('rs-date').min=todayStr();
+  document.getElementById('rs-err').style.display='none';
+  renderRsSlots(todayStr(1));
+  document.getElementById('rs-mov').classList.add('on');
+}
+
+function renderRsSlots(date){
+  const sf=s=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===s&&a.status!=='Cancelled'&&!a.checkedIn&&a.id!==S.rsAid);return`<button class="slot${taken?' booked':''}${s===S.rsSlot?' on':''}" data-slot="${s}" onclick="selRsSlot('${s}')" ${taken?'disabled':''}>${CFG.SL[s]||s}</button>`};
+  document.getElementById('rs-m').innerHTML=CFG.MS.map(sf).join('');
+  document.getElementById('rs-e').innerHTML=CFG.ES.map(sf).join('');
+}
+
+function selRsSlot(s){S.rsSlot=s;document.querySelectorAll('#rs-mov .slot').forEach(b=>b.classList.toggle('on',b.dataset.slot===s))}
+
+
+function setRsD(off){
+  const d=todayStr(off);
+  document.getElementById('rs-date').value=d;
+  S.rsSlot='';
+  renderRsSlots(d);
+  document.querySelectorAll('#rs-mov .bk-day-btn').forEach((b,i)=>b.classList.toggle('on',i===off-1));
+}
+
+async function confirmRs(){
+  const date=document.getElementById('rs-date').value;
+  const errEl=document.getElementById('rs-err');
+  if(!date||!S.rsSlot){errEl.textContent='Please select a date and slot';errEl.style.display='block';return;}
+  if(S.appointments.some(a=>a.date===date&&a.slot===S.rsSlot&&a.status!=='Cancelled'&&!a.checkedIn&&a.id!==S.rsAid)){errEl.textContent='This slot is taken';errEl.style.display='block';return;}
+  const a=S.appointments.find(x=>x.id===S.rsAid);if(!a)return;
+  const prev=`${fmtDateSh(a.date)} ${a.slot}`;a.date=date;a.slot=S.rsSlot;a.status='Booked';
+  a.history.push({from:prev,to:`${fmtDateSh(date)} ${S.rsSlot}`,at:nowTs()});
+  if(a.rowIdx)shPutRow(CFG.TABS.a,a.rowIdx,{G:date,H:S.rsSlot,K:'Booked'});
+  const task={id:uid(),createdAt:nowTs(),due:todayStr(0),type:'Confirmation call',name:`${a.first} ${a.last}`,mobile:a.mobile,detail:`Confirm rescheduled appt on ${fmtDateSh(date)} at ${S.rsSlot}`,status:'Pending',linkedAppt:a.id,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
+  S.tasks.push(task);
+  const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
+  if(_tR?.rowIdx) task.rowIdx=_tR.rowIdx;
+  haptic();
+  const rsSlot=S.rsSlot;
+  toast(`✅ Rescheduled to ${fmtDateSh(date)} at ${CFG.SL[rsSlot]||rsSlot}`);
+  closeM('rs-mov');
+  S.rsSlot='';
+  renderAll();updateBadges();
+}
+
+async function cancelAppt(aid){
+  const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  // Confirm before cancelling
+  const name=`${a.first} ${a.last}`;
+  // Use inline confirm in briefing card rather than dialog
+  a.status='Cancelled';
+  renderBriefing();renderCalendar();updateBadges();
+  haptic([10,80,10]);
+  toast(`❌ Appointment cancelled for ${name}`);
+  if(a.rowIdx)shPut(CFG.TABS.a,`K${a.rowIdx}`,'Cancelled');
+}
+
+function closeApptReminder(aid){
+  // Just hides reminder from briefing — appointment stays booked
+  if(!S.closedApptReminders)S.closedApptReminders=new Set();
+  S.closedApptReminders.add(aid);
+  renderBriefing();updateBadges();
+  toast('✓ Reminder closed — appointment still booked');
+}
+
+function showApptCallOutcomeInDetail(aid){ showCallOutcome('appt',aid); } function _deadShowApptOutcome(aid){
+  const el=document.getElementById('ad-call-outcome-'+aid);
+  if(el)el.style.display='block';
+}

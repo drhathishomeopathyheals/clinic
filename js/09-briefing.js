@@ -1,0 +1,924 @@
+// 09-BRIEFING.JS
+
+function renderBriefing(){
+  const el=document.getElementById('briefing-cnt');if(!el)return;
+  try{
+  if(!S.closedApptReminders)S.closedApptReminders=new Set();
+  const today=todayStr(),tomorrow=todayStr(1);
+  const tp=todayPatients();
+
+  // ── DATA ──────────────────────────────────────────────────────
+  // URGENT: unclosed patients + pending payments
+  // Truly unclosed — still with doctor or never called in
+  const unclosed=S.patients.filter(p=>
+    p.status==='In Room'||p.status==='Call In'
+  );
+  // Payment pending — Done but payment not recorded (Checked Out = already paid)
+  const pendingPay=tp.filter(p=>
+    p.status==='Done'&&p.amount&&!p.paymentCollected
+  );
+
+  // CALLS: all calls merged — appt confirmations + follow-ups + inquiries
+  const allCallTasks=S.tasks.filter(t=>
+    (t.status==='Pending'||t.status==='No Answer')&&t.due<=today&&
+    t.type!=='Google Review'
+  );
+  const todayAppts=S.appointments.filter(a=>
+    a.date===today&&a.status!=='Cancelled'&&a.status!=='Completed'&&
+    !S.closedApptReminders.has(a.id)&&!a.checkedIn
+  );
+
+  // BEFORE CLOSING: set follow-up + win-back
+  const noFu=S.patients.filter(p=>
+    (p.status==='Done'||p.status==='Checked Out')&&
+    (!p.followup||p.followup==='')&&p.followup!=='none'&&
+    tp.some(t=>t.id===p.id)  // only today's patients
+  );
+  if(!S.lapsedDismissed)S.lapsedDismissed=new Set();
+  const todayDate=new Date(today);
+  const lastVisit=lastVisitMap(S.patients);
+  const lapsed=Object.values(lastVisit).filter(({date,patient})=>{
+    const days=Math.floor((todayDate-date)/86400000);
+    // Must be at least 45 days since last visit
+    if(days<CFG.LAPSED_DAYS)return false;
+    // Skip if already dismissed
+    if(S.lapsedDismissed.has(patient.mobile))return false;
+    // Skip if they have an upcoming or today appointment
+    if(S.appointments.some(a=>
+      a.mobile===patient.mobile&&a.date>=today&&a.status!=='Cancelled'
+    ))return false;
+    // Skip if they visited today or yesterday (edge case with bad timestamps)
+    if(days<=1)return false;
+    return true;
+  }).sort((a,b)=>b.date-a.date).slice(0,8);
+
+  // TOMORROW
+  const tomorrowAppts=S.appointments.filter(a=>a.date===tomorrow&&a.status!=='Cancelled');
+
+  // EOD
+  const eodRev=tp.reduce((s,p)=>s+(parseInt(p.amount)||0),0);
+  const eodDone=tp.filter(p=>p.status==='Done'||p.status==='Checked Out').length;
+  const eodMsg=`*'+CFG.NAME+' — Day Summary ${new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}*\n\n👥 Patients: ${tp.length}\n✅ Done: ${eodDone}\n💰 Revenue: ₹${eodRev.toLocaleString('en-IN')}\n📅 Tomorrow: ${tomorrowAppts.length}\n\n_Sent from '+CFG.NAME+' App_`;
+
+  const urgentCount=unclosed.length+pendingPay.length;
+  // Only count tasks not yet actioned (exclude Done/resolved)
+  const activeCallTasks=allCallTasks.filter(t=>t.status!=='Done'&&t.status!=='Resolved');
+  // Only count appt reminders not closed by user this session
+  const activeApptReminders=todayAppts.filter(a=>!S.closedApptReminders?.has(a.id));
+  const callsCount=activeCallTasks.length+activeApptReminders.length;
+  const sub=document.getElementById('br-sub');
+  if(sub)sub.textContent=`${urgentCount} urgent · ${callsCount} calls`;
+
+  let h='';
+
+  // ══ SECTION 1: URGENT ═══════════════════════════════════════
+  if(unclosed.length||pendingPay.length){
+    h+=`<div class="bsec-hdr fire">🔴 Urgent — action needed now (${urgentCount})</div>`;
+    unclosed.forEach(p=>{
+      const isOld=!(p.ts||'').startsWith(today);
+      const statusLabel=p.status==='In Room'?'Still with doctor':'Called in — not seen yet';
+      const actionBtn=p.status==='In Room'
+        ?`<button class="btn bgrs bxs" onclick="gotoTab('queue')">Go to queue →</button>`
+        :`<button class="btn bam bxs" onclick="gotoTab('queue')">Go to queue →</button>`;
+      h+=`<div class="tc">
+        <div class="tc-top">
+          <div>
+            <div class="tc-name" onclick="showP360('${p.id}')">${p.first} ${p.last}</div>
+            <div class="tc-det">${statusLabel}${isOld?` · from ${(p.ts||'').split(',')[0]}`:''}</div>
+          </div>
+          <span class="badge b-red">${p.status}</span>
+        </div>
+        <div class="tc-acts">
+          ${actionBtn}
+          <button class="btn bo bxs" onclick="showP360('${p.id}')">View patient</button>
+        </div>
+      </div>`;
+    });
+    pendingPay.forEach(p=>{
+      h+=`<div class="tc">
+        <div class="tc-top">
+          <div>
+            <div class="tc-name" onclick="showP360('${p.id}')">${p.first} ${p.last}</div>
+            <div class="tc-det">${p.complaint||''} · Dr. note: ${p.doctorNote||'—'}</div>
+          </div>
+          <span class="badge b-amber">₹${parseInt(p.amount).toLocaleString('en-IN')} to collect</span>
+        </div>
+        <div class="tc-acts">
+          <button class="btn bgrs bxs" onclick="openUpdateM('${p.id}')">Collect payment →</button>
+          ${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! Your prescription from '+CFG.DR_NAME+' is ready. Thank you! 🏥')}" class="btn bgr bxs" style="text-decoration:none">WA</a>`:''}
+        </div>
+      </div>`;
+    });
+  }
+
+  // ══ SECTION 2: CALLS TODAY ════════════════════════════════════
+  if(todayAppts.length||allCallTasks.length){
+    h+=`<div class="bsec-hdr calls">📞 Calls to make today (${activeCallTasks.length+activeApptReminders.length})</div>`;
+    // Appointment confirmations first
+    todayAppts.forEach(a=>{
+      h+=briefingApptCard(a);
+    });
+    // All other call tasks
+    allCallTasks.forEach(t=>{
+      h+=briefingTaskCard(t);
+    });
+  }
+
+  // ══ SECTION 3: BEFORE CLOSING ════════════════════════════════
+  if(noFu.length||lapsed.length){
+    h+=`<div class="bsec-hdr action">🟡 Before closing (${noFu.length+lapsed.length})</div>`;
+    if(noFu.length){
+      h+=`<div class="tc">
+        <div class="tc-top">
+          <div>
+            <div class="tc-name">Set follow-up — ${noFu.length} patient${noFu.length>1?'s':''}</div>
+            <div class="tc-det">Consultation done but no follow-up set</div>
+          </div>
+        </div>
+        <div style="padding:8px 0 4px">${noFu.map(p=>`
+          <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--border)">
+            <div style="flex:1;font-size:13px;font-weight:600;cursor:pointer" onclick="showP360('${p.id}')">${p.first} ${p.last} <span style="font-weight:400;color:var(--texts)">· ${p.complaint||''}</span></div>
+            <select class="fi" style="width:auto;min-width:110px;font-size:12px;padding:6px 24px 6px 8px;min-height:36px" onchange="quickSetFu('${p.id}',this.value);this.closest('.tc').remove()">
+              <option value="">Set follow-up</option>
+              <option value="3">3 days</option>
+              <option value="7">1 week</option>
+              <option value="14">2 weeks</option>
+              <option value="30">1 month</option>
+              <option value="90">3 months</option>
+            </select>
+            <button class="btn bsl bxs" style="padding:6px 10px;min-height:36px" onclick="fuNotNeeded('${p.id}');renderBriefing()">✕</button>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
+    if(lapsed.length){
+      h+=`<div class="tc">
+        <div class="tc-top">
+          <div>
+            <div class="tc-name">Win-back — ${lapsed.length} lapsed patient${lapsed.length>1?'s':''}</div>
+            <div class="tc-det">Not seen in ${CFG.LAPSED_DAYS}+ days — worth a quick message</div>
+          </div>
+          <button class="btn bo bxs" onclick="this.closest('.tc').nextElementSibling?.classList.toggle('hidden');this.textContent=this.textContent==='Show'?'Hide':'Show'">Show</button>
+        </div>
+      </div>
+      <div class="hidden">${lapsed.map(({date,patient:p})=>{
+        const days=Math.floor((todayDate-date)/86400000);
+        return`<div class="tc" style="margin-left:8px">
+          <div class="tc-top">
+            <div>
+              <div class="tc-name" onclick="showP360('${p.id}')">${p.first} ${p.last}</div>
+              <div class="tc-det">${p.complaint||''} · ${Math.round(days/7)} weeks ago</div>
+            </div>
+          </div>
+          <div class="tc-acts">
+            ${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! 🌿 Hope you are doing well. Time for your next appointment at '+CFG.DR_NAME+'\'s clinic? Reply to book! 🏥')}" class="btn bgr bxs" style="text-decoration:none">WA</a>`:''}
+            <button class="btn bsl bxs" onclick="dismissLapsed('${p.mobile}');renderBriefing()">Dismiss</button>
+          </div>
+        </div>`;}).join('')}
+      </div>`;
+    }
+  }
+
+    // ══ SECTION: BIRTHDAYS ════════════════════════════════════
+  const todayMMDD=(today.slice(5)); // MM-DD
+  const birthdays=S.patients.filter(p=>{
+    if(!p.dob)return false;
+    try{return p.dob.slice(5)===todayMMDD;}catch(e){return false;}
+  });
+  // Deduplicate by mobile
+  const bdSeen=new Set();const uniqueBdays=birthdays.filter(p=>{
+    if(bdSeen.has(p.mobile))return false;bdSeen.add(p.mobile);return true;
+  });
+  if(uniqueBdays.length){
+    h+=`<div class="bsec-hdr" style="background:#FDF4FF;color:#7C3AED">🎂 Birthdays today (${uniqueBdays.length})</div>`;
+    uniqueBdays.forEach(p=>{
+      const waMsg=p.mobile?waLink(p.mobile,`Happy Birthday ${p.first}! 🎂 Wishing you great health always. Warm regards from '+CFG.NAME+'! 🌿`):'';
+      h+=`<div class="tc">
+        <div class="tc-top">
+          <div>
+            <div class="tc-name">${p.first} ${p.last}</div>
+            <div class="tc-det">${p.mobile||''}${p.location?' · '+p.location:''}</div>
+          </div>
+          <span style="font-size:22px">🎂</span>
+        </div>
+        <div class="tc-acts">
+          ${waMsg?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none">🎂 WA wish</a>`:''}
+          <button class="btn bo bxs" onclick="showP360('${p.id}')">View patient</button>
+        </div>
+      </div>`;
+    });
+  }
+
+// ══ SECTION 4: TOMORROW ══════════════════════════════════════
+  if(tomorrowAppts.length){
+    h+=`<div class="bsec-hdr tomorrow">🗓 Tomorrow (${tomorrowAppts.length} appointments)</div>`;
+    tomorrowAppts.forEach(a=>{
+      const sc=a.status==='Confirmed'?'b-green':'b-amber';
+      h+=`<div class="tc" id="btmr-${a.id}">
+        <div class="tc-top">
+          <div>
+            <div class="tc-name" onclick="showApptDetail('${a.id}')" style="cursor:pointer">${CFG.SL[a.slot]||a.slot} · ${a.first} ${a.last}</div>
+            <div class="tc-det">${a.reason||'—'}</div>
+            <div class="cc-mob">📱 <a href="tel:${a.mobile}" style="color:var(--blue);font-weight:600">${fmtMob(a.mobile)}</a></div>
+          </div>
+          <span class="badge ${sc}">${a.status}</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <a href="tel:${a.mobile}" class="btn bred bsm" style="text-decoration:none" onclick="showCallOutcome('appt','${a.id}')">📞 Call</a>
+          <button class="btn bsl bsm" style="color:var(--texts)" onclick="S.closedApptReminders.add('${a.id}');renderBriefing();updateBadges();toast('✓ Dismissed')">✕ Dismiss</button>
+          ${a.mobile?`<a href="${waLink(a.mobile,'Hi '+a.first+'! Confirming your appointment tomorrow at '+(CFG.SL[a.slot]||a.slot)+' with '+CFG.DR_NAME+'. See you! 📅')}" class="btn bgrs bsm" style="text-decoration:none">WA</a>`:''}
+        </div>
+        <div class="cc-outcome" id="cc-outcome-${a.id}"></div>
+        <div id="nudge-btc-${a.id}"></div>
+      </div>`;
+    });
+  }
+
+  // ══ SECTION 5: EOD ═══════════════════════════════════════════
+  h+=`<div class="bsec-hdr eod">📊 End of day</div>
+  <div class="tc" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div style="font-size:13px;color:var(--textm)">
+      <strong>${tp.length}</strong> patients &nbsp;·&nbsp;
+      <strong style="color:var(--greend)">₹${eodRev.toLocaleString('en-IN')}</strong> revenue &nbsp;·&nbsp;
+      <strong>${tomorrowAppts.length}</strong> tomorrow
+    </div>
+    <a href="${waLink(CFG.PHONE,eodMsg)}" class="btn bgrs bxs" style="text-decoration:none">Send EOD report</a>
+  </div>`;
+
+  if(!tp.length&&!unclosed.length&&!allCallTasks.length&&!todayAppts.length){
+    h=`<div class="empty" style="padding:40px 20px;text-align:center">
+      <div style="font-size:40px;margin-bottom:12px">✅</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">All clear!</div>
+      <div style="font-size:13px;color:var(--texts)">No urgent tasks or calls needed today.</div>
+    </div>`+h;
+  }
+
+  el.innerHTML=h;
+  }catch(err){
+    console.error('renderBriefing error:',err);
+    el.innerHTML=`<div style="padding:20px;color:var(--red);font-weight:700">Briefing error: ${err.message}</div>`;
+  }
+}
+
+function briefingApptCard(a){
+  const sc=a.status==='Confirmed'?'b-green':'b-amber';
+  const waMsg=a.mobile?waLink(a.mobile,`Hi ${a.first}! Confirming your appointment with '+CFG.NAME+' today at ${CFG.SL[a.slot]||a.slot}. See you! 📅`):''
+  return`<div class="tc" id="btc-${a.id}">
+    <div class="tc-top">
+      <div>
+        <div class="tc-name" onclick="showApptDetail('${a.id}')">${CFG.SL[a.slot]||a.slot} · ${a.first} ${a.last}</div>
+        <div class="cc-mob">📱 <a href="tel:${a.mobile}">${fmtMob(a.mobile)}</a></div>
+        <div class="tc-det">${a.reason||''}${a.location?' · '+a.location:''}</div>
+      </div>
+      <span class="badge ${sc}">${a.status}</span>
+    </div>
+    <div class="tc-acts" id="btc-acts-${a.id}">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <a href="tel:${a.mobile}" class="btn bred bsm" onclick="showCallOutcome('appt','${a.id}')">📞 Call</a>
+        ${waMsg?`<a href="${waMsg}" class="btn bgrs bsm">WA</a>`:''}
+      </div>
+    </div>
+    <div class="cc-outcome" id="cc-outcome-${a.id}"></div>
+    <div id="nudge-btc-${a.id}"></div>
+  </div>`;
+}
+
+function briefingApptConfirm(aid){ outcomeConfirm('appt',aid); }
+
+
+function briefingCallBackLater(type,id){
+  if(type==='task'){
+    const t=S.tasks.find(x=>x.id===id);if(!t)return;
+    t.due=todayStr(1);t.retryCount=(t.retryCount||0)+1;
+    if(t.rowIdx)shPut(CFG.TABS.t,'F'+t.rowIdx,t.due); // async fire-and-forget
+    haptic();
+    toast(`⏰ ${t.name} — moved to tomorrow's calls (retry #${t.retryCount})`);
+  } else {
+    // Appointment — just close reminder for today, appt still active
+    const a=S.appointments.find(x=>x.id===id);
+    if(a){
+      if(!S.closedApptReminders)S.closedApptReminders=new Set();
+      S.closedApptReminders.add(id);
+      haptic();
+      toast(`⏰ Reminder snoozed for today — ${a.first}'s appointment is still on at ${CFG.SL[a.slot]||a.slot}`);
+    }
+  }
+  const card=document.getElementById('btc-'+id);
+  if(card)card.remove();
+  renderBriefing();
+}
+
+function briefingTaskDone(id,outcome){
+  const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  if(outcome==='noanswer'){
+    t.status='No Answer';t.retryCount=(t.retryCount||0)+1;
+    if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'No Answer');shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));}
+    haptic();toast(`📵 No answer logged (tried ${t.retryCount}x) — task stays in tomorrow's calls`);
+  } else if(outcome==='notinterested'){
+    closeTask(id);
+  } else {
+    t.status='Done';t.resolvedAt=nowTs();
+    if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);}
+    haptic();toast('✓ Task done');
+    // Show review nudge for follow-up calls
+    if(outcome==='confirmed' && (t.type==='Follow-up call'||t.type==='Fitness Certificate')){
+      const p=S.patients.find(x=>x.mobile===t.mobile);
+      showReviewNudge('btc-'+id, t.mobile, t.name,
+        p?.complaint||t.detail||'', p?.amount||'');
+      return; // don't remove card yet — nudge still showing
+    }
+  }
+  const card=document.getElementById('btc-'+id);
+  if(card)card.remove();
+  updateBadges();
+}
+
+function briefingTaskBookAppt(id){
+  const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  const bookDate = S.appointments.some(a=>a.date===todayStr()&&a.status!=='Cancelled') ? todayStr(1) : todayStr();
+  openApptBooking(bookDate,'');
+  if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,bookDate),80);
+  toast('📅 Opening booking form for '+t.name+'…');
+  closeTask(id);
+}
+
+function fuBookBtn(t){
+  // Check if patient already has upcoming appointment
+  const today=todayStr();
+  const upcoming=t.mobile?S.appointments.find(a=>
+    a.mobile===t.mobile&&a.date>=today&&a.status!=='Cancelled'&&!a.checkedIn
+  ):null;
+  if(upcoming){
+    return `<span class="badge b-green" style="font-size:11px">Booked ${fmtDateSh(upcoming.date)}</span>`;
+  }
+  return `<button class="btn bbl bxs" onclick="actionTask('${t.id}','Booked');openBookM('${t.mobile}','${t.name.split(' ')[0]}','${t.name.split(' ').slice(1).join(' ')}')">Book slot</button>`;
+}
+
+function taskCard(t){
+  const tColors={'Follow-up call':'b-amber','Confirmation call':'b-blue','No show':'b-red','Rebook slot':'b-red','Google Review':'b-green'};
+  const tc=tColors[t.type]||'b-grey';
+  const waMsg=t.mobile?buildWaMsg(t):'';
+  const cls=t.carriedOver?'car':t.status==='No Answer'?'car':'';
+  const isDone=t.status==='Done'||t.status==='Booked';
+  return`<div class="tc ${cls}${isDone?' don':''}" id="tc-${t.id}">
+    <div class="tc-top">
+      <div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px"><span class="badge ${tc}">${t.type}</span>${t.retryCount>0?`<span style="font-size:11px;color:var(--texts)">· Tried ${t.retryCount}x</span>`:''} ${t.daysOverdue>0?`<span style="font-size:11px;color:var(--red)">· ${t.daysOverdue}d overdue</span>`:''} ${t.calledAt?`<span class="badge b-green">Called ✓</span>`:''}</div>
+      <div class="tc-name" onclick="showP360ByMob('${t.mobile}','${t.name}')">${t.name}</div>
+      <div class="tc-det">${t.detail}</div></div>
+      ${t.mobile?`<a href="tel:${t.mobile}" class="btn br" style="width:36px;height:36px;padding:0;border-radius:8px;text-decoration:none;flex-shrink:0;font-size:17px" style="display:inline-flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>`:''}
+    </div>
+    <div class="tc-acts">
+      ${!isDone?(!t.calledAt?`<button class="btn br bxs" id="tc-call-${t.id}" onclick="actionTask('${t.id}','call')" style="display:inline-flex;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Call</button>`:`<button class="btn bsl bxs" style="opacity:.6;text-decoration:line-through" style="display:inline-flex;align-items:center;gap:4px;opacity:.6;text-decoration:line-through"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Called</button>`):''}
+      ${waMsg&&!isDone?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none" style="display:inline-flex;align-items:center;gap:5px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA</a>`:''}
+
+      ${(t.type==='Follow-up call'||t.type==='No show'||t.type==='Rebook slot')&&!isDone?fuBookBtn(t):''}
+      ${t.type==='Follow-up call'&&!isDone?`<button class="btn bsl bxs" onclick="fuNotNeeded('${t.id}')">No follow-up needed</button>`:''}
+    </div>
+  </div>`;
+}
+
+function inquiryCallbackCard(t){
+  const waMsg=t.mobile?waLink(t.mobile,`Hi ${t.name.split(' ')[0]}! 🌿 You recently inquired at '+CFG.NAME+'. We'd love to help — would you like to book an appointment?`):'';
+  return`<div class="tc" id="tc-${t.id}">
+    <div class="tc-top">
+      <div>
+        <div class="tc-name">${t.name}</div>
+        <div class="tc-det">${t.detail||'General inquiry'}${t.mobile?' · '+t.mobile:''}</div>
+      </div>
+      <span class="badge b-amber">${t.retryCount>0?'Retry '+t.retryCount:'Pending'}</span>
+    </div>
+    <div class="tc-acts" id="tc-acts-${t.id}">
+      ${t.mobile?`<a href="tel:${t.mobile}" class="btn br bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Call</a>`:''}
+      ${waMsg?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA</a>`:''}
+      <button class="btn bgr bxs" onclick="inquiryBookAppt('${t.id}')">Book appointment</button>
+    </div>
+    <div style="display:flex;gap:6px;padding-top:8px;border-top:0.5px solid var(--border);margin-top:6px">
+      <button class="btn bsl bxs" style="color:var(--texts);flex:1;justify-content:center" onclick="inquiryFollowUp('${t.id}',1)">Try again tomorrow</button>
+      <button class="btn bsl bxs" style="color:var(--texts);flex:1;justify-content:center" onclick="inquiryFollowUp('${t.id}',3)">Follow up in 3 days</button>
+      <button class="btn bsl bxs" style="color:var(--red);border-color:var(--redm);flex:1;justify-content:center" onclick="closeTask('${t.id}')">Not interested</button>
+    </div>
+  </div>`;
+}
+
+function inquiryBookAppt(tid){
+  const t=S.tasks.find(x=>x.id===tid);if(!t)return;
+  closeTask(tid);
+  toast('Opening booking form…');
+  openApptBooking(todayStr(1),'');
+  if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,todayStr(1)),80);
+}
+
+async function inquiryFollowUp(tid,days){
+  const t=S.tasks.find(x=>x.id===tid);if(!t)return;
+  t.due=todayStr(days);
+  t.retryCount=(t.retryCount||0)+1;
+  t.carriedOver=false;
+  renderBriefing();updateBadges();
+  toast(`↩ Follow-up set for ${fmtDateSh(t.due)}`);
+  if(t.rowIdx){shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));}
+}
+
+function showApptCallOutcome(aid){
+  // Show outcome options after calling patient from appointment card
+  const card=document.querySelector(`[onclick*="showApptDetail('${aid}')"]`)?.closest('.tc');
+  if(!card)return;
+  let oc=card.querySelector('.call-outcome');
+  if(oc)return;
+  oc=document.createElement('div');
+  oc.className='call-outcome';
+  oc.innerHTML=`
+    <div class="call-outcome-title">Call outcome</div>
+    <button class="co-btn" onclick="updApptSt('${aid}','Confirmed');this.closest('.call-outcome').remove()">✓ Confirmed — will come</button>
+    <button class="co-btn" onclick="openRs('${aid}');this.closest('.call-outcome').remove()">↩ Wants to reschedule</button>
+    <button class="co-btn" onclick="this.closest('.call-outcome').remove()">⏰ Call back later</button>
+    <button class="co-btn" onclick="updApptSt('${aid}','No Show');this.closest('.call-outcome').remove()">📵 No answer / No show</button>
+    <button class="co-btn" onclick="updApptSt('${aid}','Cancelled');this.closest('.call-outcome').remove()">✕ Cancel appointment</button>`;
+  card.appendChild(oc);
+}
+
+function apptTaskCard(a,when){
+  const waMsg=a.mobile?waLink(a.mobile,`Hi ${a.first}! Confirming your appointment with '+CFG.NAME+' ${when==='today'?'today':'tomorrow'} at ${CFG.SL[a.slot]||a.slot}. 📅`):'';
+  const sc=a.status==='Confirmed'?'b-green':a.status==='Cancelled'?'b-grey':'b-amber';
+  const ph=`<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'><path d='M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z'/></svg>`;
+  const ch=`<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'><path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/></svg>`;
+  return`<div class="tc">
+  <div class="tc-top">
+    <div>
+      <div class="tc-name" onclick="showApptDetail('${a.id}')">${a.slot} — ${a.first} ${a.last}</div>
+      <div class="tc-det">${a.reason||''}${a.mobile?' · '+a.mobile:''}</div>
+    </div>
+    <span class="badge ${sc}">${a.status}</span>
+  </div>
+  <div class="tc-acts">
+    ${a.mobile?`<a href="tel:${a.mobile}" class="btn br bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px" onclick="setTimeout(()=>showApptCallOutcome('${a.id}'),1000)">${ph} Call</a>`:''}
+    ${waMsg?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px">${ch} WA</a>`:''}
+    ${a.status!=='Confirmed'?`<button class="btn bgr bxs" onclick="updApptSt('${a.id}','Confirmed')">✓ Confirmed</button>`:''}
+    <button class="btn bam bxs" onclick="openRs('${a.id}')">↩ Reschedule</button>
+    ${when==='today'&&!a.checkedIn?`<button class="btn br bxs" onclick="checkInAppt('${a.id}')">Check in →</button>`:''}
+  </div>
+  <div style="display:flex;gap:6px;padding-top:8px;border-top:0.5px solid var(--border);margin-top:6px">
+    <button class="btn bsl bxs" style="color:var(--red);border-color:var(--redm);flex:1;justify-content:center" onclick="cancelAppt('${a.id}')">✕ Cancel appointment</button>
+    <button class="btn bsl bxs" style="color:var(--texts);flex:1;justify-content:center" onclick="closeApptReminder('${a.id}')">✓ Close reminder</button>
+  </div>
+  </div>`;
+}
+
+function buildWaMsg(t){
+  // For follow-up calls: check if patient already has upcoming appointment
+  if(t.type==='Follow-up call'&&t.mobile){
+    const today=todayStr();
+    const upcoming=S.appointments.find(a=>
+      a.mobile===t.mobile &&
+      a.date>=today &&
+      a.status!=='Cancelled' &&
+      !a.checkedIn
+    );
+    if(upcoming){
+      // Already booked — confirmation message instead of refill nudge
+      return waLink(t.mobile,
+        `Hi ${t.name.split(' ')[0]}! 🌿 Confirming your appointment with '+CFG.NAME+' on ${fmtDateSh(upcoming.date)} at ${CFG.SL[upcoming.slot]||upcoming.slot}. See you then! 📅`
+      );
+    }
+    // Not booked — medicine refill nudge
+    return waLink(t.mobile,
+      `Hi ${t.name.split(' ')[0]}! 🌿 Your homeopathy course from '+CFG.NAME+' should be finishing soon. Time to book your next appointment to continue your treatment. Call us or reply to book a slot! 🏥`
+    );
+  }
+  // original logic below:
+
+  if(!t.mobile)return'';const n=t.name.split(' ')[0];
+  const is2ndReview=t.type==='Google Review'&&t.detail&&t.detail.startsWith('30-day');
+  const msgs={'Follow-up call':`Hi ${n}! Reminder for your follow-up with '+CFG.NAME+'. Please call us to book a slot. 🏥`,'Confirmation call':`Hi ${n}! Confirming your upcoming appointment. Please let us know if you need to reschedule. 📅`,'No show':`Hi ${n}! We missed you at your appointment. Please call us to reschedule. 🏥`,'Rebook slot':`Hi ${n}! Please call us to book a new appointment slot. 📅`,'Google Review':is2ndReview
+    ?`Hi ${n}! 🙏 Just a gentle reminder — a quick Google review for '+CFG.NAME+' would mean so much to us and helps others find the right care. It only takes 30 seconds! \n${CFG.REVIEW}`
+    :`Hi ${n}! 😊 Hope you're feeling better after your visit to '+CFG.NAME+'! We'd love to hear about your experience — a quick Google review goes a long way. 🙏\n${CFG.REVIEW}`};
+  return waLink(t.mobile,msgs[t.type]||`Hi ${n}! A message from '+CFG.NAME+'. 🏥`);
+}
+
+async function fuNotNeeded(tid){
+  const t=S.tasks.find(x=>x.id===tid);if(!t)return;
+  t.status='Done';t.resolvedAt=nowTs();
+  if(t.rowIdx)await shPut(CFG.TABS.t,`H${t.rowIdx}`,'Done');
+  if(t.linkedVisit){
+    const p=S.patients.find(x=>x.id===t.linkedVisit);
+    if(p){p.followup='none';if(p.rowIdx)await shPut(p.tab,`M${p.rowIdx}`,'none');}
+  }
+  toast(`✓ ${t.name} — follow-up not needed`);
+  renderAll();updateBadges();
+}
+
+function fuCallBack(tid){
+  _cbTid=tid;
+  document.getElementById('cb-mov').classList.add('on');
+}
+
+async function confirmCallBack(days){
+  closeM('cb-mov');
+  const t=S.tasks.find(x=>x.id===_cbTid);if(!t)return;
+  t.status='Done';t.resolvedAt=nowTs();
+  if(t.rowIdx)await shPut(CFG.TABS.t,`H${t.rowIdx}`,'Done');
+  const retry={id:uid(),createdAt:nowTs(),due:todayStr(days),type:'Follow-up call',
+    name:t.name,mobile:t.mobile,
+    detail:`Rescheduled follow-up (${days}d): ${t.detail}`,
+    status:'Pending',linkedAppt:'',linkedVisit:t.linkedVisit,
+    retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
+  S.tasks.push(retry);
+  await shAppend(CFG.TABS.t,[retry.id,retry.createdAt,retry.due,retry.type,retry.name,retry.mobile,retry.detail,retry.status,'Both','',retry.linkedVisit,0,'','','No',0,'']);
+  toast(`${t.name} — follow-up in ${days} days`);
+  renderAll();updateBadges();
+}
+
+async function actionTask(tid,action){
+  const t=S.tasks.find(x=>x.id===tid);if(!t)return;
+  if(action==='call'){
+    if(t.mobile)window.open('tel:'+t.mobile);
+    t.calledAt=nowTs();
+    haptic();
+    toast(`📞 Calling ${t.name}…`);
+    const card=document.getElementById('tc-'+tid);
+    if(card){
+      // Hide the action buttons — outcome picker replaces them
+      const actsEl=card.querySelector('.tc-acts');
+      if(actsEl)actsEl.style.display='none';
+      const existing=card.querySelector('.call-outcome');
+      if(!existing){
+        const oc=document.createElement('div');
+        oc.className='call-outcome';
+        oc.id='co-'+tid;
+        oc.innerHTML=`
+          <div class="call-outcome-title">Call outcome</div>
+          <button class="co-btn" id="co-conf-${tid}" onclick="setCallOutcome('${tid}','confirmed')">✓ Confirmed — will come</button>
+          <button class="co-btn" id="co-rs-${tid}" onclick="setCallOutcome('${tid}','reschedule')">↩ Wants to reschedule</button>
+          <button class="co-btn" id="co-cb-${tid}" onclick="setCallOutcome('${tid}','callback')">⏰ Call back later</button>
+          <button class="co-btn" id="co-na-${tid}" onclick="setCallOutcome('${tid}','noanswer')">📵 No answer</button>
+          <button class="co-btn" id="co-ni-${tid}" onclick="setCallOutcome('${tid}','notinterested')">✕ Not interested / Cancel</button>
+          <button class="co-close" id="co-close-${tid}" disabled onclick="closeTask('${tid}')">Close reminder</button>`;
+        card.appendChild(oc);
+      }
+    }
+    return;
+  }
+  if(action==='close'){closeTask(tid);return;}
+}
+
+function setCallOutcome(tid,outcome){
+  const t=S.tasks.find(x=>x.id===tid);if(!t)return;
+  // Reset all buttons
+  ['conf','rs','cb','na','ni'].forEach(k=>{
+    const b=document.getElementById('co-'+k+'-'+tid);
+    if(b)b.className='co-btn';
+  });
+  const closeBtn=document.getElementById('co-close-'+tid);
+
+  if(outcome==='confirmed'){
+    t.status='Confirmed';t.actionHistory=(t.actionHistory||'')+' | Confirmed '+nowTs();
+    document.getElementById('co-conf-'+tid)?.classList.add('selected-confirmed');
+    if(closeBtn)closeBtn.disabled=false;
+    // Update linked appointment to Confirmed
+    const linkedAppt=S.appointments.find(a=>a.id===t.linkedAppt||(a.mobile===t.mobile&&a.date>=todayStr()&&a.status!=='Cancelled'));
+    if(linkedAppt){linkedAppt.status='Confirmed';if(linkedAppt.rowIdx)shPut(CFG.TABS.a,'K'+linkedAppt.rowIdx,'Confirmed');}
+    renderAll();
+    toast('✓ Appointment confirmed for '+t.name);
+
+  } else if(outcome==='reschedule'){
+    t.status='Reschedule';t.actionHistory=(t.actionHistory||'')+' | Reschedule '+nowTs();
+    document.getElementById('co-rs-'+tid)?.classList.add('selected-reschedule');
+    if(closeBtn)closeBtn.disabled=true;
+    // Open reschedule form pre-filled
+    const patient=S.patients.find(p=>p.mobile===t.mobile);
+    openApptBooking(todayStr(1),'');
+    if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,todayStr(1)),80);
+    toast('Opening booking form…');
+
+  } else if(outcome==='callback'){
+    t.status='Callback';t.actionHistory=(t.actionHistory||'')+' | Call back later '+nowTs();
+    document.getElementById('co-cb-'+tid)?.classList.add('selected-noanswer');
+    if(closeBtn)closeBtn.disabled=true;
+    // Keep open, bump due by 1 day
+    t.due=todayStr(1);t.carriedOver=false;
+    if(t.rowIdx)shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);
+    toast('Reminder moved to tomorrow');
+
+  } else if(outcome==='noanswer'){
+    t.status='No Answer';t.actionHistory=(t.actionHistory||'')+' | No answer '+nowTs();
+    t.retryCount=(t.retryCount||0)+1;
+    document.getElementById('co-na-'+tid)?.classList.add('selected-noanswer');
+    if(closeBtn)closeBtn.disabled=true;
+    if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'No Answer');shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));}
+    toast('No answer — will retry (attempt '+(t.retryCount)+')');
+
+  } else if(outcome==='notinterested'){
+    t.status='Cancelled';t.actionHistory=(t.actionHistory||'')+' | Not interested '+nowTs();
+    document.getElementById('co-ni-'+tid)?.classList.add('selected-noanswer');
+    if(closeBtn){closeBtn.disabled=false;closeBtn.textContent='Close & cancel';}
+    // Also cancel linked appointment
+    const linkedAppt=S.appointments.find(a=>a.id===t.linkedAppt||(a.mobile===t.mobile&&a.date>=todayStr()&&a.status!=='Cancelled'));
+    if(linkedAppt){linkedAppt.status='Cancelled';if(linkedAppt.rowIdx)shPut(CFG.TABS.a,'K'+linkedAppt.rowIdx,'Cancelled');}
+    renderAll();
+    toast('Marked as not interested');
+  }
+
+  if(t.rowIdx)shPut(CFG.TABS.t,'H'+t.rowIdx,t.status);
+}
+
+async function closeTask(tid){
+  const t=S.tasks.find(x=>x.id===tid);if(!t)return;
+  t.status='Done';t.resolvedAt=nowTs();
+  haptic();
+  toast('✓ Reminder closed');
+  renderBriefing();updateBadges();
+  if(t.rowIdx){
+    shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');
+    shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);
+  }
+  // Chain 30-day review nudge when 15-day is marked Done
+  if(t.type==='Google Review'&&!t.detail?.startsWith('30-day')&&t.mobile){
+    const alreadyHas=S.tasks.some(x=>x.type==='Google Review'&&x.detail?.startsWith('30-day')&&x.mobile===t.mobile&&x.status==='Pending');
+    if(!alreadyHas){
+      const rt2={id:uid(),createdAt:nowTs(),due:todayStr(CFG.FOLLOWUP_DEFAULT_DAYS*2),type:'Google Review',
+        name:t.name,mobile:t.mobile,detail:'30-day reminder — '+t.name,
+        status:'Pending',linkedAppt:'',linkedVisit:t.linkedVisit,
+        retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
+      S.tasks.push(rt2);
+      shAppend(CFG.TABS.t,[rt2.id,nowTs(),'Google Review',rt2.detail,rt2.mobile,rt2.name,'',rt2.due,'Pending','','','',0,'','',0,'']);
+    }
+  }
+}
+
+async function markCalled(tid){const t=S.tasks.find(x=>x.id===tid);if(!t)return;t.calledAt=nowTs();if(t.rowIdx)await shPut(CFG.TABS.t,`Q${t.rowIdx}`,t.calledAt);renderAll()}
+
+
+function briefingTaskCard(t){
+  const tColors={'Follow-up call':'b-amber','Confirmation call':'b-blue','No show':'b-red',
+    'Rebook slot':'b-red','Inquiry callback':'b-amber','Fitness Certificate':'b-grey',
+    'Doctor Review':'b-red'};
+  const tc=tColors[t.type]||'b-grey';
+  const waMsg=t.mobile?buildWaMsg(t):'';
+  const retries=t.retryCount>0?`<span class="retry-badge">tried ${t.retryCount}x</span>`:'';
+  const isDrReview=t.type==='Doctor Review';
+  const extraActions=isDrReview?`
+    <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border)">
+      <div style="font-size:11px;color:var(--texts);margin-bottom:8px">Doctor has reviewed this patient</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="reopen-sel" style="padding:6px 8px;border-radius:var(--r);border:1px solid var(--border);font-size:12px;font-family:inherit">
+          <option value="7">Follow up in 1 week</option>
+          <option value="14">Follow up in 2 weeks</option>
+          <option value="30">Follow up in 1 month</option>
+          <option value="90">Follow up in 3 months</option>
+        </select>
+        <button class="btn bp bsm" onclick="closeTaskAction('${t.id}',true)">↩ Reopen for follow-up</button>
+      </div>
+      <button class="btn bo bsm bfl" style="margin-top:8px" onclick="closeTaskAction('${t.id}',false)">✓ Review done — close action</button>
+    </div>`:'';
+  return`<div class="tc" id="btc-${t.id}">
+    <div class="tc-top">
+      <div>
+        <div class="tc-name" onclick="showP360ByMob('${t.mobile}','${t.name}')">${t.name}</div>
+        <div class="cc-mob">📱 <a href="tel:${t.mobile}">${fmtMob(t.mobile)}</a></div>
+        <div class="tc-det"><span class="badge ${tc}" style="margin-right:4px">${t.type}</span>${t.detail||''}${retries}</div>
+      </div>
+    </div>
+    ${isDrReview?extraActions:`
+    <div class="tc-acts" id="btc-acts-${t.id}">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <a href="tel:${t.mobile}" class="btn bred bsm" onclick="showCallOutcome('task','${t.id}')">📞 Call</a>
+        ${waMsg?`<a href="${waMsg}" class="btn bgrs bsm">WA</a>`:''}
+        <button class="btn bsl bsm" style="color:var(--texts)" onclick="dismissTask('${t.id}')">✕ Dismiss</button>
+      </div>
+    </div>
+    <div class="cc-outcome" id="cc-outcome-${t.id}"></div>
+    <div id="nudge-btc-${t.id}"></div>`}
+  </div>`;
+}
+
+function showCallOutcome(type, id){
+  // type = 'appt' | 'task'
+  const outcomeEl = document.getElementById('cc-outcome-'+id);
+  if(!outcomeEl) return;
+  outcomeEl.style.display = 'block';
+  outcomeEl.innerHTML = `
+    <div class="cc-outcome-lbl" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--texts);margin-bottom:8px">Call outcome</div>
+    <div class="outcome-pills">
+      <button class="outcome-pill op-confirmed" onclick="setOutcomePill(this,'${type}','${id}','confirmed')">✓ Confirmed</button>
+      <button class="outcome-pill op-reschedule" onclick="setOutcomePill(this,'${type}','${id}','reschedule')">📅 Reschedule</button>
+      <button class="outcome-pill op-noanswer" onclick="setOutcomePill(this,'${type}','${id}','noanswer')">📵 No answer</button>
+      <button class="outcome-pill op-notvisiting" onclick="setOutcomePill(this,'${type}','${id}','notvisiting')">✕ Not visiting</button>
+      <button class="outcome-pill op-notreachable" onclick="setOutcomePill(this,'${type}','${id}','notreachable')">🚫 Not reachable</button>
+    </div>
+    <div id="cc-action-${id}" style="margin-top:6px"></div>
+  `
+}
+
+function setOutcomePill(btn, type, id, value){
+  // Update pill visual state
+  btn.closest('.outcome-pills').querySelectorAll('.outcome-pill').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  // Store selection and trigger action
+  btn.dataset.value = value;
+  handleCallOutcomeChange(type, id, value);
+}
+
+function handleCallOutcomeChange(type, id, directValue){
+  const val = directValue || document.getElementById('cc-sel-'+id)?.value;
+  if(!val) return;
+  const actionEl = document.getElementById('cc-action-'+id);
+  if(!actionEl) return;
+
+  if(val === 'confirmed'){
+    actionEl.innerHTML = `<button class="btn bgrs bsm bfl" style="margin-top:6px" onclick="outcomeConfirm('${type}','${id}')">✓ Confirm appointment</button>`;
+  } else if(val === 'reschedule'){
+    actionEl.innerHTML = `<button class="btn bp bsm bfl" style="margin-top:6px" onclick="outcomeReschedule('${type}','${id}')">↩ Open reschedule form</button>`;
+  } else if(val === 'notvisiting'){
+    actionEl.innerHTML = `<button class="btn bred bsm bfl" style="margin-top:6px" onclick="outcomeNotVisiting('${type}','${id}')">✗ Log — not visiting anymore</button>`;
+  } else if(val === 'noanswer'){
+    actionEl.innerHTML = `<button class="btn bam bsm bfl" style="margin-top:6px" onclick="outcomeNoAnswer('${type}','${id}')">📵 Log no answer — keep in calls</button>`;
+  } else if(val === 'notreachable'){
+    actionEl.innerHTML = `<button class="btn bo bsm bfl" style="margin-top:6px" onclick="outcomeNoAnswer('${type}','${id}',true)">🚫 Log not reachable — keep in calls</button>`;
+  }
+}
+
+function outcomeConfirm(type, id){
+  if(type === 'appt'){
+    updApptSt(id, 'Confirmed');
+    haptic(); toast('✅ Appointment confirmed — card removed from calls');
+    const a = S.appointments.find(x=>x.id===id);
+    if(a){
+      const p=S.patients.find(x=>x.mobile===a.mobile);
+      showReviewNudge('btc-'+id,a.mobile,a.first+' '+a.last,a.reason||p?.complaint||'',p?.amount||'');
+    }
+    // Remove card from briefing calls after short delay (review nudge shows first)
+    setTimeout(()=>{const c=document.getElementById('btc-'+id);if(c)c.remove();updateBadges();},600);
+  } else {
+    const t = S.tasks.find(x=>x.id===id);
+    if(!t) return;
+    // If task has a linkedAppt, confirm it
+    if(t.linkedAppt) updApptSt(t.linkedAppt, 'Confirmed');
+    t.status='Done'; t.resolvedAt=nowTs();
+    if(t.rowIdx){ shPut(CFG.TABS.t,'H'+t.rowIdx,'Done'); shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt); }
+    haptic(); toast('✅ '+t.name+' — confirmed');
+    if(t.type==='Follow-up call'){ showReviewNudge('btc-'+id,t.mobile,t.name,t.detail||'',''); return; }
+    const card=document.getElementById('btc-'+id); if(card)card.remove();
+  }
+  updateBadges(); if(S.tab==='appts')renderCalendar();
+}
+
+function outcomeReschedule(type, id){
+  // Capture ALL data BEFORE removing card or modifying state
+  let aid='', mob='', name='', complaint='';
+  if(type==='task'){
+    const t=S.tasks.find(x=>x.id===id);
+    if(t){
+      aid=t.linkedAppt||'';
+      mob=t.mobile||'';
+      name=t.name||'';
+      complaint=t.detail||'';
+      t.status='Done'; t.resolvedAt=nowTs();
+      if(t.rowIdx) shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');
+    }
+    const card=document.getElementById('btc-'+id); if(card)card.remove();
+  } else {
+    // appt type — get from appointments
+    const a=S.appointments.find(x=>x.id===id);
+    if(a){ aid=id; mob=a.mobile||''; name=a.first+' '+a.last; complaint=a.reason||''; }
+  }
+
+  if(aid){
+    // Has a linked appointment — open reschedule form for it
+    openRs(aid);
+  } else {
+    // No linked appointment (missed call, follow-up call) — open booking form pre-filled
+    gotoTab('appts');
+    toast('↩ Opening booking form for '+name+'…');
+    setTimeout(()=>{
+      openApptBooking(todayStr(1),'');
+      setTimeout(()=>{
+        // Pre-fill from patient DB first
+        if(mob) fillBookPatient(mob, todayStr(1));
+        // Then also fill manually in case patient not in DB
+        setTimeout(()=>{
+          const bf=document.getElementById('bk-first');
+          const bl=document.getElementById('bk-last');
+          const bm=document.getElementById('bk-mob');
+          const br=document.getElementById('bk-reason');
+          const parts=name.trim().split(' ');
+          if(bf&&!bf.value) bf.value=parts[0]||'';
+          if(bl&&!bl.value) bl.value=parts.slice(1).join(' ')||'';
+          if(bm&&!bm.value) bm.value=mob;
+          if(br&&!br.value&&complaint) br.value=complaint;
+        },150);
+      },100);
+    },300);
+  }
+  haptic();
+  updateBadges();
+}
+
+function outcomeNotVisiting(type, id){
+  let name='', mobile='', detail='';
+  if(type==='appt'){
+    const a=S.appointments.find(x=>x.id===id);
+    if(a){ name=a.first+' '+a.last; mobile=a.mobile; detail=a.reason||''; updApptSt(id,'Cancelled'); }
+  } else {
+    const t=S.tasks.find(x=>x.id===id);
+    if(t){ name=t.name; mobile=t.mobile; detail=t.detail||'';
+      t.status='Done'; t.resolvedAt=nowTs();
+      if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');}
+    }
+  }
+  // Create a Doctor Review task
+  const reviewTask={
+    id:uid(), rowIdx:999, createdAt:nowTs(), due:todayStr(0),
+    type:'Doctor Review', name, mobile,
+    detail:'Patient said not visiting anymore · '+detail,
+    status:'Pending', retryCount:0, carriedOver:false, daysOverdue:0
+  };
+  reviewTask._session=true;S.tasks.push(reviewTask);
+  const row=[reviewTask.id,reviewTask.createdAt,reviewTask.due,'Doctor Review',
+    name,mobile,reviewTask.detail,'Pending','','','',0,'','','No',0,''];
+  shAppend(CFG.TABS.t, row);
+  haptic(); toast('⚠️ Logged — Doctor review task created for '+name);
+  const card=document.getElementById('btc-'+id); if(card)card.remove();
+  updateBadges(); renderBriefing();
+}
+
+function outcomeNoAnswer(type, id, notReachable=false){
+  const label = notReachable ? 'Not reachable' : 'No answer';
+  if(type==='appt'){
+    // Convert appt reminder to a task so retry count works
+    const a=S.appointments.find(x=>x.id===id);
+    if(a){
+      // Add to closedApptReminders so it doesn't show today again
+      S.closedApptReminders.add(id);
+      // Create a no-answer task for tomorrow
+      const task={
+        id:uid(), rowIdx:999, createdAt:nowTs(), due:todayStr(1),
+        type:'Confirmation call', name:a.first+' '+a.last, mobile:a.mobile,
+        detail:(notReachable?'Not reachable':'No answer')+' · '+fmtDateSh(a.date)+' '+a.slot,
+        status:'No Answer', linkedAppt:id,
+        retryCount:1, carriedOver:false, daysOverdue:0
+      };
+      S.tasks.push(task);
+      shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,'No Answer','','','',1,'','','No',0,'']);
+    }
+  } else {
+    const t=S.tasks.find(x=>x.id===id);
+    if(!t) return;
+    t.status='No Answer'; t.retryCount=(t.retryCount||0)+1;
+    t.due=todayStr(1); // push to tomorrow
+    if(t.rowIdx){
+      shPut(CFG.TABS.t,'H'+t.rowIdx,'No Answer');
+      shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));
+      shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);
+    }
+  }
+  haptic(); toast(`📵 ${label} logged — appears in tomorrow's calls`);
+  // Update the card in place to show retry count — don't remove
+  const card=document.getElementById('btc-'+id);
+  if(card){
+    const detEl=card.querySelector('.tc-det');
+    if(detEl){
+      const retryBadge=card.querySelector('.cc-attempts');
+      if(retryBadge)retryBadge.remove();
+      const span=document.createElement('span');
+      span.className='cc-attempts';
+      span.textContent=` · tried ${type==='task'?(S.tasks.find(x=>x.id===id)?.retryCount||1):1}x`;
+      detEl.appendChild(span);
+    }
+    // Hide outcome dropdown, show it was logged
+    const outcomeEl=document.getElementById('cc-outcome-'+id);
+    if(outcomeEl)outcomeEl.innerHTML=`<div style="font-size:11px;color:var(--texts);padding-top:6px">📵 ${label} logged · showing in tomorrow's calls</div>`;
+  }
+  updateBadges();
+}
+
+function closeTaskAction(id, reopen=false){
+  const t=S.tasks.find(x=>x.id===id);
+  if(!t) return;
+  if(reopen){
+    // Pick follow-up days via prompt-style inline
+    const card=document.getElementById('btc-'+id);
+    if(card){
+      const sel=card.querySelector('.reopen-sel');
+      const days=sel?parseInt(sel.value):7;
+      t.due=todayStr(days); t.status='Pending'; t.type='Follow-up call';
+      if(t.rowIdx){shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');}
+      haptic(); toast(`↩ Reopened — follow-up in ${days} days`);
+      card.remove();
+    }
+  } else {
+    t.status='Done'; t.resolvedAt=nowTs();
+    if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);}
+    haptic(); toast('✓ Reviewed and closed');
+    const card=document.getElementById('btc-'+id); if(card)card.remove();
+  }
+  updateBadges(); renderBriefing();
+}
+
+function dismissTask(id){
+  const t=S.tasks.find(x=>x.id===id);
+  if(!t) return;
+  t.status='Done'; t.resolvedAt=nowTs();
+  if(t.rowIdx) shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');
+  const card=document.getElementById('btc-'+id); if(card)card.remove();
+  updateBadges(); renderBriefing();
+  toast('✓ Action dismissed');
+}

@@ -1,0 +1,281 @@
+// 11-FITNESS.JS
+
+let _fitPending=null;
+
+function showFitnessForm(){
+  // Reset form
+  document.getElementById('fit-first').value='';
+  document.getElementById('fit-last').value='';
+  document.getElementById('fit-age').value='';
+  document.getElementById('fit-mobile').value='';
+  document.getElementById('fit-aadhar').value='';
+  document.getElementById('fit-amount').value='';
+  document.getElementById('fit-other-cert').style.display='none';
+  document.getElementById('fit-other-cert').value='';
+  document.getElementById('fit-err').style.display='none';
+  document.getElementById('fit-form').style.display='block';
+  document.getElementById('fit-pay-step').style.display='none';
+  // Reset cert selection to DMart
+  document.querySelectorAll('#fit-cert-opts .src-btn').forEach((b,i)=>{
+    b.classList.toggle('on', i===0);
+  });
+  // Reset sex to Male
+  document.querySelectorAll('#tg-sex .to').forEach((b,i)=>{
+    b.classList.toggle('on', i===0);
+  });
+  const mv=document.getElementById('mov-fitness');if(mv)mv.classList.add('on');
+}
+
+function selFitCert(btn){
+  document.querySelectorAll('#fit-cert-opts .src-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  const other=document.getElementById('fit-other-cert');
+  other.style.display=btn.dataset.v==='Other'?'block':'none';
+  if(btn.dataset.v!=='Other')other.value='';
+}
+
+function submitFitness(){
+  const first=document.getElementById('fit-first').value.trim();
+  const last=document.getElementById('fit-last').value.trim();
+  const age=document.getElementById('fit-age').value.trim();
+  const mobile=document.getElementById('fit-mobile').value.trim();
+  const aadhar=document.getElementById('fit-aadhar').value.trim();
+  const amount=document.getElementById('fit-amount').value.trim();
+  const sex=document.querySelector('#tg-sex .to.on')?.dataset.v||'Male';
+  const certBtn=document.querySelector('#fit-cert-opts .src-btn.on');
+  const certType=certBtn?.dataset.v||'DMart Fitness';
+  const certOther=document.getElementById('fit-other-cert').value.trim();
+  const certFinal=certType==='Other'?(certOther||'Other'):certType;
+  const errEl=document.getElementById('fit-err');
+
+  // Validate
+  if(!first){errEl.textContent='⚠️ First name required';errEl.style.display='block';return;}
+  if(!last){errEl.textContent='⚠️ Surname required';errEl.style.display='block';return;}
+  if(!age||parseInt(age)<1||parseInt(age)>120){errEl.textContent='⚠️ Valid age required';errEl.style.display='block';return;}
+  if(!mobile||mobile.length!==10||!/^\d{10}$/.test(mobile)){errEl.textContent='⚠️ Valid 10-digit mobile required';errEl.style.display='block';return;}
+  if(certType==='Other'&&!certOther){errEl.textContent='⚠️ Please specify the certificate type';errEl.style.display='block';return;}
+  errEl.style.display='none';
+
+  // Store pending data, show payment step
+  _fitPending={first,last,age,sex,mobile,aadhar,amount,cert:certFinal,ts:nowTs()};
+  const summary=document.getElementById('fit-pay-summary');
+  summary.innerHTML=`<strong>${first} ${last}</strong> · ${age}y ${sex} · ${mobile}<br>${certFinal}${amount?`<br>Amount entered: <strong>₹${parseInt(amount).toLocaleString('en-IN')}</strong>`:''}`;
+  document.getElementById('fit-form').style.display='none';
+  document.getElementById('fit-pay-step').style.display='block';
+}
+
+function submitFitnessWillComeAgain(){
+  const first=document.getElementById('fit-first').value.trim();
+  const last=document.getElementById('fit-last').value.trim();
+  const mobile=document.getElementById('fit-mobile').value.trim();
+  const certBtn=document.querySelector('#fit-cert-opts .src-btn.on');
+  const certType=certBtn?.dataset.v||'DMart Fitness';
+  const certOther=document.getElementById('fit-other-cert').value.trim();
+  const certFinal=certType==='Other'?(certOther||'Other'):certType;
+  const errEl=document.getElementById('fit-err');
+
+  if(!first||!last){errEl.textContent='⚠️ Name required to log callback';errEl.style.display='block';return;}
+  if(!mobile||mobile.length!==10){errEl.textContent='⚠️ Valid mobile required for follow-up';errEl.style.display='block';return;}
+  errEl.style.display='none';
+
+  // Save to Fitness tab as Pending
+  const row=[
+    'FC-'+Date.now(),
+    nowTs(),
+    first, last,
+    document.getElementById('fit-age').value.trim()||'',
+    document.querySelector('#tg-sex .to.on')?.dataset.v||'',
+    mobile,
+    document.getElementById('fit-aadhar').value.trim()||'',
+    certFinal,
+    document.getElementById('fit-amount').value.trim()||'',
+    '',
+    'Pending handover'
+  ];
+  shAppend(CFG.TABS.fc, row);
+
+  // Create follow-up task
+  const taskRow=[
+    'T-FC-'+Date.now(),
+    nowTs(),
+    todayStr(0), // due today — show in briefing immediately
+    'Fitness Certificate',
+    first+' '+last,
+    mobile,
+    'Certificate: '+certFinal+' — will come again, needs handover',
+    'Pending','','','',0,'','','No',0,''
+  ];
+  shAppend(CFG.TABS.t, taskRow);
+  // Add to local tasks so it appears in Briefing immediately
+  S.tasks.push({
+    id:taskRow[0],rowIdx:999,createdAt:taskRow[1],due:todayStr(0),
+    type:'Fitness Certificate',name:first+' '+last,mobile,
+    detail:'Certificate: '+certFinal+' — will come again, needs handover',
+    status:'Pending',retryCount:0,carriedOver:false,daysOverdue:0
+  });
+
+  haptic();
+  const mv2=document.getElementById('mov-fitness');if(mv2)mv2.classList.remove('on');
+  updateBadges();renderBriefing();
+  toast(`↩ Follow-up logged — ${first} coming back for ${certFinal}`);
+  renderHome();
+}
+
+function confirmFitnessPayment(mode){
+  if(!_fitPending)return;
+  const d=_fitPending;
+  const payStatus=mode==='yes'?'Collected':'Not needed';
+  const row=[
+    'FC-'+Date.now(),       // ID
+    d.ts,                   // Timestamp
+    d.first, d.last,        // Name
+    d.age, d.sex,           // Age, Sex
+    d.mobile,               // Mobile
+    d.aadhar||'',           // Aadhar
+    d.cert,                 // Certificate type
+    d.amount||'',           // Amount
+    payStatus,              // Payment status
+    'Done'                  // Status
+  ];
+  shAppend(CFG.TABS.fc, row);
+  if(!S.fitnessCerts) S.fitnessCerts=[];
+  S.fitnessCerts.unshift({_session:true,id:row[0],ts:d.ts,first:d.first,last:d.last,age:d.age,sex:d.sex,mobile:d.mobile,aadhar:d.aadhar||'',cert:d.cert,amount:d.amount||'',payStatus,status:'Done'});
+  haptic();
+  const mv1=document.getElementById('mov-fitness');if(mv1)mv1.classList.remove('on');
+  _fitPending=null;
+  toast(`✅ ${d.first} ${d.last} — ${d.cert} recorded`);
+  renderHome();
+}
+
+function setMedMode(mode){
+  S.medMode=mode;
+  // Update option button styles
+  ['clinic','appt','courier'].forEach(m=>{
+    const btn=document.getElementById('med-opt-'+m);
+    if(!btn)return;
+    if(m===mode){
+      btn.style.borderColor='var(--red)';
+      btn.querySelector('div').style.color='var(--red)';
+      btn.style.background='var(--redl)';
+    } else {
+      btn.style.borderColor='var(--border)';
+      btn.querySelector('div').style.color='var(--text)';
+      btn.style.background='#fff';
+    }
+  });
+
+  const submitBtn=document.getElementById('add-submit');
+  const bookBtn=submitBtn?.nextElementSibling;
+  const courierFields=document.getElementById('med-courier-fields');
+
+  if(mode==='clinic'){
+    // Add to queue — here now
+    if(submitBtn){submitBtn.style.display='block';submitBtn.style.opacity='1';submitBtn.disabled=false;submitBtn.textContent='Add to queue — here now';}
+    if(bookBtn){bookBtn.style.display='block';bookBtn.style.opacity='0.4';bookBtn.disabled=true;}
+    if(courierFields)courierFields.style.display='none';
+    const cb1=document.getElementById('add-courier-btn');if(cb1)cb1.style.display='none';
+  } else if(mode==='appt'){
+    // Book collection appointment
+    if(submitBtn){submitBtn.style.display='block';submitBtn.style.opacity='0.4';submitBtn.disabled=true;}
+    if(bookBtn){bookBtn.style.display='block';bookBtn.style.opacity='1';bookBtn.disabled=false;bookBtn.textContent='Book collection appointment';}
+    if(courierFields)courierFields.style.display='none';
+    const cb2=document.getElementById('add-courier-btn');if(cb2)cb2.style.display='none';
+  } else if(mode==='courier'){
+    // Courier — both queue/appt greyed out
+    if(submitBtn){submitBtn.style.display='block';submitBtn.style.opacity='0.4';submitBtn.disabled=true;}
+    if(bookBtn){bookBtn.style.display='block';bookBtn.style.opacity='0.4';bookBtn.disabled=true;}
+    if(courierFields)courierFields.style.display='block';
+    const courierBtn=document.getElementById('add-courier-btn');
+    if(courierBtn)courierBtn.style.display='block';
+    // Set default dispatch date to tomorrow
+    const dateEl=document.getElementById('med-courier-date');
+    if(dateEl&&!dateEl.value)dateEl.value=todayStr(1);
+  }
+}
+
+async function confirmCourier(){
+  const first=(document.getElementById('a-first')?.value||'').trim();
+  const mob=(document.getElementById('a-mob')?.value||'').trim();
+  const med=(document.getElementById('a-med')?.value||'').trim();
+  const addr=(document.getElementById('med-courier-addr')?.value||'').trim();
+  const dispatchDate=(document.getElementById('med-courier-date')?.value)||todayStr(1);
+
+  const showAErr=(msg,focusId)=>{
+    const e=document.getElementById('a-err');
+    if(e){e.textContent=msg;e.style.display='block';}
+    document.getElementById(focusId)?.focus();
+  };
+  if(!first){showAErr('Please enter patient name','a-first');return;}
+  if(!addr){showAErr('Please enter courier address','med-courier-addr');return;}
+
+  // Book as appointment type=MedicineCollection with courier note
+  const aid=uid();
+  const reason=`Medicine courier: ${med||'prescription'}`;
+  const notes=`Courier to: ${addr}`;
+  
+  // Create appointment for dispatch date
+  S.appointments.push({
+    id:aid,rowIdx:S.appointments.length+2,
+    bookedAt:nowTs(),first,last:(document.getElementById('a-last')?.value||'').trim(),
+    mobile:mob,location:addr,
+    date:dispatchDate,slot:'11:00',
+    reason,bookedBy:'Clinic',status:'Booked',
+    history:[],checkedIn:false,source:'Medicine',
+    type:'Courier'
+  });
+  
+  // Create briefing reminder task for dispatch day
+  const task={
+    id:uid(),createdAt:nowTs(),due:todayStr(0),
+    type:'Confirmation call',
+    name:first+((document.getElementById('a-last')?.value||'').trim()?' '+(document.getElementById('a-last')?.value||'').trim():''),
+    mobile:mob,
+    detail:`Courier dispatch on ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr}`,
+    status:'Pending',linkedAppt:aid,linkedVisit:'',
+    retryCount:0,actionHistory:'',resolvedAt:'',
+    carriedOver:false,daysOverdue:0,calledAt:''
+  };
+  S.tasks.push(task);
+
+  // Write to sheet
+  const row=[aid,nowTs(),first,(document.getElementById('a-last')?.value||'').trim(),mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','No','',S.addSrc];
+  shAppend(CFG.TABS.a,row);
+  shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
+
+  haptic();
+  toast(`✅ Courier booked — ${first} · dispatch ${fmtDateSh(dispatchDate)}`);
+  goBack();
+  setTimeout(()=>renderAll(),100);
+}
+
+function openEditM(pid){
+  const p=S.patients.find(x=>x.id===pid);if(!p)return;
+  _uid=pid;
+  document.getElementById('edit-title').textContent=`Edit — ${p.first} ${p.last}`;
+  document.getElementById('edit-first').value=p.first||'';
+  document.getElementById('edit-last').value=p.last||'';
+  document.getElementById('edit-mob').value=p.mobile||'';
+  document.getElementById('edit-loc').value=p.location||'';
+  document.getElementById('edit-dob').value=p.dob||'';
+  document.getElementById('edit-err').style.display='none';
+  document.getElementById('edit-mov').classList.add('on');
+  setTimeout(()=>{const sc=document.querySelector('#edit-mov .mcnt');if(sc)sc.scrollTop=0;},30);
+}
+
+async function saveEdit(){
+  const p=S.patients.find(x=>x.id===S.editPid);if(!p)return;
+  const first=document.getElementById('edit-first').value.trim();const last=document.getElementById('edit-last').value.trim();
+  const mob=document.getElementById('edit-mob').value.trim();const loc=document.getElementById('edit-loc').value.trim();
+  const eeErr=document.getElementById('edit-err');
+  if(eeErr)eeErr.style.display='none';
+  const showEeErr=(msg,focusId)=>{if(eeErr){eeErr.textContent=msg;eeErr.style.display='block';}document.getElementById(focusId)?.focus();};
+  if(!first.trim()||!last.trim()){showEeErr('First and last name cannot be empty','ep-first');return;}
+  if(mob&&mob.length!==10){showEeErr('Mobile must be exactly 10 digits','ep-mob');return;}
+  p.first=first;p.last=last;p.mobile=mob;p.location=loc;
+  if(p.rowIdx)await shPutRow(p.tab,p.rowIdx,{C:first,D:last,E:mob,F:loc});
+  calcRepeat();haptic();
+  toast(`✅ ${p.first} ${p.last} updated`);
+  closeM('edit-mov');
+  if(document.getElementById('scr-p360').classList.contains('on'))showP360(p.id);
+  renderAll();
+}

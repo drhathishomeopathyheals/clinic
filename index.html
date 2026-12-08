@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#C0392B">
+  <title>Dr. Zalak's Clinic</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+<div id="app">
+<div class="bnav desk-sidebar" id="main-sidebar">
+  <!-- Brand header (desktop only) -->
+  <div class="desk-brand">
+    <div class="desk-brand-logo"><img id="sidebarLogo" alt="Logo"></div>
+    <div>
+      <div class="desk-brand-name">Dr. Zalak's Clinic</div>
+      <div class="desk-brand-sub">Homeopathy</div>
+    </div>
+  </div>
+  <!-- Nav items -->
+  <div class="desk-nav-section">Navigation</div>
+</div>
+
+
+
+<div class="scr on" id="scr-home" data-title="Home">
+  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Dr. Zalak's Clinic</h1><p id="home-sub"></p></div><button class="hic" id="refresh-btn" onclick="manualRefresh()" title="Refresh" style="margin-right:4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="desk-title">Home</div>
+  <div class="cnt" id="home-cnt"></div>
+  <div class="bnav" id="home-nav"></div>
+</div>
+
+<!-- QUEUE -->
+<div class="scr" id="scr-queue" data-title="Queue">
+  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Queue</h1><p id="q-sub"></p></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="desk-title">Queue</div>
+  <div class="stats-strip" id="q-stats"></div>
+  <div class="cnt" id="queue-cnt"></div>
+  <div class="bnav" id="queue-nav"></div>
+</div>
+
+<!-- APPOINTMENTS -->
+<div class="scr" id="scr-appts" data-title="Appointments">
+  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Appointments</h1><p id="a-sub"></p></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="desk-title">Appointments</div>
+  <div class="cal-wrap"><div class="cal-week" id="cw"></div></div>
+  <div class="cnt" id="appts-cnt" style="padding:0;background:#fff"></div>
+  <div class="bnav" id="appts-nav"></div>
+</div>
+
+<!-- BRIEFING -->
+<div class="scr" id="scr-briefing" data-title="Briefing">
+  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Briefing</h1><p id="br-sub"></p></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="desk-title">Briefing</div>
+  <div class="cnt" id="briefing-cnt"></div>
+  <div class="bnav" id="briefing-nav"></div>
+</div>
+
+<!-- ANALYTICS -->
+<div class="scr" id="scr-analytics" data-title="Analytics">
+  <div class="hdr blue"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Analytics</h1><p>Revenue & stats</p></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="desk-title">Analytics</div>
+  <div class="cnt" id="analytics-cnt"></div>
+  <div class="bnav" id="analytics-nav"></div>
+</div>
+
+<!-- SEARCH -->
+<div class="scr" id="scr-search">
+  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><input class="si" id="srch-inp" type="search" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Name or mobile number…" oninput="doSearchDebounced()" onkeyup="doSearchDebounced()"></div>
+  <div class="cnt" id="search-cnt"></div>
+</div>
+
+<!-- PATIENT 360 -->
+<div class="scr" id="scr-p360">
+  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><div class="bc" id="p360-bc"></div><h1 id="p360-name">Patient</h1></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="cnt" id="p360-cnt"></div>
+</div>
+
+<!-- APPT DETAIL -->
+<div class="scr" id="scr-ad">
+  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><div class="bc" id="ad-bc"></div><h1 id="ad-title">Appointment</h1></div></div>
+  <div class="cnt" id="ad-cnt"></div>
+</div>
+
+<!-- ADD PATIENT -->
+<div class="scr" id="scr-add">
+  <div class="hdr" id="add-hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><div class="bc" id="add-bc"></div><h1 id="add-title">Add Patient</h1></div></div>
+  <div class="cnt">
+    <div class="pt-search-wrap" id="add-pt-search-wrap">
+    <label>🔍 Search existing patient</label>
+    <input class="fi" id="add-pt-srch" type="search" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Name or mobile…" oninput="searchAddPatientDebounced(this.value)" onkeyup="searchAddPatientDebounced(this.value)" style="margin-bottom:4px">
+    <div id="add-pt-results"></div>
+  </div>
+  <div class="fg"><label class="fl">First name *</label><input class="fi" id="a-first" type="text" enterkeyhint="next" placeholder="e.g. Priya"></div>
+    <div class="fg"><label class="fl">Surname *</label><input class="fi" id="a-last" type="text" enterkeyhint="next" placeholder="e.g. Sharma"></div>
+    <div class="fg"><label class="fl" id="a-mob-lbl">Mobile *</label><input class="fi" id="a-mob" type="tel" enterkeyhint="next" maxlength="10" placeholder="10-digit number" oninput="clearTimeout(S._chkT);S._chkT=setTimeout(chkRpt,400)"></div>
+    <div class="fg"><label class="fl">Location / Area</label><input class="fi" id="a-loc" type="text" enterkeyhint="next" placeholder="e.g. Borivali"></div>
+    <div class="fg" id="ag-pt"><label class="fl">Patient type</label><div class="tg" id="tg-pt"><button class="to on" data-v="New Patient" onclick="selTg(this)">New patient</button><button class="to" data-v="Repeat Patient" onclick="selTg(this)">Repeat patient</button></div></div>
+    <div class="fg" id="ag-visit-type" style="margin-bottom:8px">
+    <label class="fl">Visit type</label>
+    <div class="tg" id="tg-visit-type">
+      <button class="to on" data-v="newcomplaint" onclick="selAddType('newcomplaint')">New complaint</button>
+      <button class="to" data-v="followup" onclick="selAddType('followup')">Follow-up</button>
+    </div>
+  </div>
+  <div class="fg" id="ag-cc"><label class="fl">Chief complaint *</label><input class="fi" id="a-cc" type="text" enterkeyhint="next" placeholder="Main reason for visit"></div>
+    <div class="fg" id="ag-q" style="display:none"><label class="fl">Query asked</label><input class="fi" id="a-q" type="text" placeholder="What did they ask?"></div>
+    <div id="med-mode-wrap" style="display:none;margin-bottom:12px">
+    <div class="sl" style="margin-bottom:8px">Collection method</div>
+    <div style="display:flex;flex-direction:column;gap:8px" id="med-options">
+
+      <!-- Option 1: In clinic -->
+      <button class="med-opt on" id="med-opt-clinic" onclick="setMedMode('clinic')" style="background:#fff;border:2px solid var(--red);border-radius:var(--r);padding:12px 14px;text-align:left;cursor:pointer;font-family:inherit">
+        <div style="font-size:13px;font-weight:700;color:var(--red)">🏥 Add to queue — here now</div>
+        <div style="font-size:11px;color:var(--texts);margin-top:2px">Patient is physically present to collect</div>
+      </button>
+
+      <!-- Option 2: Book collection appointment -->
+      <button class="med-opt" id="med-opt-appt" onclick="setMedMode('appt')" style="background:#fff;border:2px solid var(--border);border-radius:var(--r);padding:12px 14px;text-align:left;cursor:pointer;font-family:inherit">
+        <div style="font-size:13px;font-weight:700;color:var(--text)">📅 Book collection appointment</div>
+        <div style="font-size:11px;color:var(--texts);margin-top:2px">Patient will come on a specific date/time</div>
+      </button>
+
+      <!-- Option 3: Courier -->
+      <button class="med-opt" id="med-opt-courier" onclick="setMedMode('courier')" style="background:#fff;border:2px solid var(--border);border-radius:var(--r);padding:12px 14px;text-align:left;cursor:pointer;font-family:inherit">
+        <div style="font-size:13px;font-weight:700;color:var(--text)">🚚 Courier dispatch</div>
+        <div style="font-size:11px;color:var(--texts);margin-top:2px">Medicine to be sent by courier — confirm address &amp; dispatch date</div>
+      </button>
+    </div>
+
+    <!-- Courier extra fields -->
+    <div id="med-courier-fields" style="display:none;margin-top:10px;background:var(--greyl);border-radius:var(--r);padding:12px">
+      <div class="fg" style="margin-bottom:8px"><label class="fl">Courier address</label><textarea class="fi" id="med-courier-addr" placeholder="Full delivery address…" style="min-height:60px"></textarea></div>
+      <div class="fg" style="margin-bottom:0"><label class="fl">Expected dispatch date</label><input class="fi" id="med-courier-date" type="date" style="color-scheme:light" min="${todayStr()}"></div>
+    </div>
+  </div>
+  <div class="fg" id="ag-med" style="display:none"><label class="fl">Ongoing treatment / medicine <span style="font-weight:400;color:var(--texts)">(auto-filled from history)</span></label><input class="fi" id="a-med" type="text" placeholder="e.g. Hairfall — month 3 (auto-fills on patient search)"></div>
+    <div class="fg"><label class="fl">Source</label>
+      <select class="fi" id="a-src-sel" onchange="S.addSrc=this.value" style="cursor:pointer;color:var(--text)">
+        <option value="">— How did they find us? —</option>
+      </select>
+    </div>
+    <div class="fg" id="ag-dob"><label class="fl">Date of birth <span style="color:var(--texts);font-weight:400">(optional — for birthday reminders)</span></label><input class="fi" id="a-dob" type="date" style="color-scheme:light"></div>
+    <div class="fg"><label class="fl">Notes</label><textarea class="fi" id="a-notes" placeholder="Any extra details…"></textarea></div>
+    <div id="a-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
+    <div id="a-rpt" class="alert al-a" style="display:none">⚠️ This mobile has visited before — repeat patient</div>
+    <div id="a-sav" class="alert al-b" style="display:none">Saving…</div>
+    <button class="btn br bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" id="add-submit" onclick="submitAdd()">Add to queue — here now</button>
+    <button class="btn bbl bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" id="add-book-btn" onclick="submitAddAsBooking()">Book appointment slot instead</button>
+    <button class="btn bo bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px;display:none" id="add-log-btn" onclick="submitAddLogOnly()">📋 No action — just log inquiry</button>
+    <button class="btn bfl" style="font-size:var(--fs-base);padding:14px;background:var(--greym);color:var(--textm);display:none" id="add-courier-btn" onclick="confirmCourier()">🚚 Confirm courier dispatch</button>
+    <button class="btn bfl" style="font-size:var(--fs-base);padding:14px 16px;min-height:50px;background:transparent;color:var(--texts);border:1.5px solid var(--border);margin-top:8px;border-radius:var(--r);letter-spacing:.01em" onclick="goBack()">✕ Cancel — go back</button>
+  </div>
+</div>
+
+<!-- DRILL -->
+<div class="scr" id="scr-drill">
+  <div class="hdr blue"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><div class="bc" id="drill-bc"></div><h1 id="drill-title">Patients</h1></div></div>
+  <div class="cnt" id="drill-cnt"></div>
+</div>
+
+
+<!-- ═══ MODALS ═══ -->
+
+<!-- DONE + CHECKOUT MODAL -->
+<div class="mov" id="update-mov">
+  <div class="mcard">
+    <div class="mh" onclick="closeM('update-mov')"></div>
+    <div class="mcnt">
+      <h2 id="um-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px"></h2><p style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px">Record notes · amount · check out</p>
+
+      <!-- Step 1: Payment -->
+      <div id="um-step-pay">
+        <div class="sl" style="margin-bottom:8px">Payment</div>
+        <div class="tg" style="margin-bottom:12px" id="tg-pay">
+          <button class="to on" data-v="collected" onclick="selTg(this)">✓ Collected</button>
+          <button class="to" data-v="notneeded" onclick="selTg(this);const amtEl=document.getElementById('um-amt');if(amtEl)amtEl.value=''">Not needed</button>
+        </div>
+        <div id="um-amt-wrap">
+          <label class="fl">Amount (₹)</label>
+          <input class="fi" id="um-amt" type="number" placeholder="e.g. 500" style="margin-bottom:12px">
+        </div>
+      </div>
+
+      <!-- Step 2: Follow-up -->
+      <div class="sl" style="margin-bottom:8px">Follow-up</div>
+      <div class="tg" style="margin-bottom:8px" id="tg-fu">
+        <button class="to on" data-v="needed" onclick="selTg(this);document.getElementById('um-fu-wrap').style.display='block'">Set date</button>
+        <button class="to" data-v="none" onclick="selTg(this);document.getElementById('um-fu-wrap').style.display='none'">Not needed</button>
+      </div>
+      <div id="um-fu-wrap">
+        <select class="fi" id="um-fu" style="margin-bottom:12px">
+          <option value="">Select follow-up period</option>
+          <option value="3">3 days</option>
+          <option value="7">1 week</option>
+          <option value="14">2 weeks</option>
+          <option value="30">1 month</option>
+          <option value="60">2 months</option>
+          <option value="90">3 months</option>
+        </select>
+      </div>
+
+      <!-- Step 3: Doctor note -->
+      <div class="sl" style="margin-bottom:8px">Doctor's note <span style="font-weight:400;color:var(--texts)">(optional)</span></div>
+      <textarea class="fi" id="um-note" placeholder="Prescription, instructions…" style="margin-bottom:12px;min-height:80px"></textarea>
+
+      <div id="um-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
+
+      <!-- Checkout button -->
+      <button class="btn bgrs bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" onclick="saveUpdate()">
+        ✓ Confirm & check out
+      </button>
+      <button class="btn bo bfl" onclick="closeM('update-mov')" style="margin-bottom:4px">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOOK SLOT MODAL -->
+<div class="mov" id="book-mov">
+  <div class="mcard">
+    <div class="mh" onclick="closeM('book-mov')"></div>
+    <div class="mcnt" id="book-mov-cnt"></div>
+  </div>
+</div>
+
+<!-- RESCHEDULE MODAL -->
+<div class="mov" id="rs-mov">
+  <div class="mcard">
+    <div class="mh" onclick="closeM('rs-mov')"></div>
+    <div class="mcnt">
+      <h2 id="rs-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Reschedule</h2>
+      <p id="rs-cur" style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px"></p>
+      <div style="display:flex;gap:6px;margin-bottom:12px">
+        <button class="btn bo bsm bk-day-btn" onclick="setRsD(1)">Tomorrow</button>
+        <button class="btn bo bsm bk-day-btn" onclick="setRsD(2)">Day after</button>
+        <input class="fi" id="rs-date" type="date" style="flex:1;min-width:110px" onchange="renderRsSlots(this.value)">
+      </div>
+      <div class="fg"><label class="fl">Morning (11am–1pm)</label><div class="slots" id="rs-m"></div></div>
+      <div class="fg"><label class="fl">Evening (6:30pm–9pm)</label><div class="slots" id="rs-e"></div></div>
+      <div id="rs-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
+      <button class="btn bgrs bfl" style="padding:14px" onclick="confirmRs()">Confirm reschedule</button>
+      <button class="btn bo bfl" onclick="closeM('rs-mov')" style="margin-top:8px">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- CALL BACK MODAL -->
+<div class="mov" id="cb-mov">
+  <div class="mcard" style="max-width:360px">
+    <div class="mh" onclick="closeM('cb-mov')"></div>
+    <div class="mcnt" id="cb-mov-cnt"></div>
+  </div>
+</div>
+
+<!-- EDIT PATIENT MODAL -->
+<div class="mov" id="edit-mov">
+  <div class="mcard">
+    <div class="mh" onclick="closeM('edit-mov')"></div>
+    <div class="mcnt">
+      <h2 id="edit-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:16px">Edit patient</h2>
+      <div class="fg"><label class="fl">First name</label><input class="fi" id="edit-first" type="text"></div>
+      <div class="fg"><label class="fl">Surname</label><input class="fi" id="edit-last" type="text"></div>
+      <div class="fg"><label class="fl">Mobile</label><input class="fi" id="edit-mob" type="tel" maxlength="10"></div>
+      <div class="fg"><label class="fl">Location</label><input class="fi" id="edit-loc" type="text"></div>
+      <div class="fg"><label class="fl">Date of birth</label><input class="fi" id="edit-dob" type="date" style="color-scheme:light"></div>
+      <div id="edit-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
+      <button class="btn bgrs bfl" style="padding:14px" onclick="saveEdit()">Save changes</button>
+      <button class="btn bo bfl" onclick="closeM('edit-mov')" style="margin-top:8px">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ VOICE ASSISTANT OVERLAY ═══ -->
+<div id="voice-overlay" onclick="voiceOverlayTap(event)">
+  <div id="voice-card">
+    <div class="vc-hdr">
+      <div class="vc-ic" style="color:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></div>
+      <div class="vc-title">Clinic Assistant</div>
+      <button class="vc-dismiss" onclick="closeVoice()">×</button>
+    </div>
+    <div id="vc-listening" class="vc-listening" style="display:none">
+      <div class="vc-bars"><div class="vc-bar"></div><div class="vc-bar"></div><div class="vc-bar"></div><div class="vc-bar"></div><div class="vc-bar"></div></div>
+      <div class="vc-transcript" id="vc-transcript">Listening…</div>
+    </div>
+    <div class="vc-status" id="vc-status">Ask me about today's queue, appointments, tasks or patients</div>
+    <div class="vc-body" id="vc-body">Tap the mic and speak naturally — or choose an option below.</div>
+    <div id="vc-choices" class="vc-choices" style="display:none"></div>
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <input class="fi" id="vc-text-input" type="text" placeholder='Or type: "who is waiting" / "add patient Priya"…' style="font-size:13px;padding:8px 12px;flex:1" onkeydown="if(event.key==='Enter'){processVoice(this.value);this.value='';}">
+      <button class="btn bgrs bxs" onclick="processVoice(document.getElementById('vc-text-input').value);document.getElementById('vc-text-input').value=''">→</button>
+    </div>
+    <div class="vc-acts" id="vc-acts">
+      <button class="btn bgrs bxs" id="vc-mic-btn" onclick="startListening()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg> Speak</button>
+      <button class="btn bo bxs" onclick="closeVoice()">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openBookM()" aria-label="Quick book" style="display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></button>
+
+
+
+<!-- FITNESS CERTIFICATE MODAL -->
+<div class="mov" id="mov-fitness">
+  <div class="mcard" style="max-height:92vh">
+    <div class="mh" onclick="closeM('mov-fitness')"></div>
+    <div style="padding:0 16px 4px;flex-shrink:0">
+      <h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:2px">Fitness Certificate</h2>
+      <p style="font-size:var(--fs-sm);color:var(--texts)">DMart · School / College · Others</p>
+    </div>
+    <div class="mcnt" id="fit-cnt">
+      <!-- Step 1: Form -->
+      <div id="fit-form">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;margin-top:12px">
+          <div class="fg" style="margin:0"><label class="fl">First Name *</label><input class="fi" id="fit-first" placeholder="e.g. Priya" autocomplete="off"></div>
+          <div class="fg" style="margin:0"><label class="fl">Surname *</label><input class="fi" id="fit-last" placeholder="e.g. Sharma" autocomplete="off"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+          <div class="fg" style="margin:0"><label class="fl">Age *</label><input class="fi" id="fit-age" type="number" placeholder="e.g. 24" min="1" max="99"></div>
+          <div class="fg" style="margin:0"><label class="fl">Sex *</label>
+            <div class="tg" id="tg-sex">
+              <button class="to on" data-v="Male" onclick="selTg(this)">Male</button>
+              <button class="to" data-v="Female" onclick="selTg(this)">Female</button>
+              <button class="to" data-v="Other" onclick="selTg(this)">Other</button>
+            </div>
+          </div>
+        </div>
+        <div class="fg"><label class="fl">Mobile *</label><input class="fi" id="fit-mobile" type="tel" placeholder="10-digit mobile" maxlength="10"></div>
+        <div class="fg"><label class="fl">Aadhar Number <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input class="fi" id="fit-aadhar" placeholder="12-digit Aadhar" maxlength="12"></div>
+        <div class="fg">
+          <label class="fl">Certificate needed *</label>
+          <div style="display:flex;flex-direction:column;gap:8px" id="fit-cert-opts">
+            <button class="src-btn on" data-v="DMart Fitness" onclick="selFitCert(this)">🏪 DMart Fitness Certificate</button>
+            <button class="src-btn" data-v="School/College Sickness" onclick="selFitCert(this)">🏫 School / College Sickness Certificate</button>
+            <button class="src-btn" data-v="School/College Fitness" onclick="selFitCert(this)">🎓 School / College Fitness Certificate</button>
+            <button class="src-btn" data-v="Other" onclick="selFitCert(this)">📄 Other — please specify</button>
+          </div>
+          <input class="fi" id="fit-other-cert" placeholder="Specify certificate type…" style="display:none;margin-top:8px">
+        </div>
+        <div class="fg"><label class="fl">Amount Collected <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input class="fi" id="fit-amount" type="number" placeholder="₹ e.g. 200" min="0"></div>
+        <div id="fit-err" style="color:var(--red);font-size:var(--fs-sm);margin-bottom:8px;display:none"></div>
+        <button class="btn bp bsm bfl" onclick="submitFitness()">Done →</button>
+        <button class="btn bo bsm bfl" style="margin-top:8px" onclick="submitFitnessWillComeAgain()">↩ Will come again — not handed over yet</button>
+        <button class="btn bfl" style="font-size:var(--fs-base);padding:14px 16px;min-height:50px;background:transparent;color:var(--texts);border:1.5px solid var(--border);margin-top:8px;border-radius:var(--r)" onclick="closeM('mov-fitness')">✕ Cancel</button>
+      </div>
+      <!-- Step 2: Payment confirmation -->
+      <div id="fit-pay-step" style="display:none;padding-top:12px">
+        <div style="font-size:var(--fs-lg);font-weight:700;margin-bottom:8px">Payment received?</div>
+        <div id="fit-pay-summary" style="background:var(--greyl);border-radius:var(--r);padding:12px;font-size:var(--fs-sm);margin-bottom:16px;line-height:1.6"></div>
+        <button class="btn bgrs bsm bfl" onclick="confirmFitnessPayment('yes')">✓ Yes — payment collected</button>
+        <button class="btn bo bsm bfl" style="margin-top:8px" onclick="confirmFitnessPayment('notneeded')">— Not needed / waived</button>
+        <button class="btn bsl bsm bfl" style="margin-top:8px" onclick="document.getElementById('fit-pay-step').style.display='none';document.getElementById('fit-form').style.display='block'">← Go back</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="js/01-config.js"></script>
+<script src="js/02-state.js"></script>
+<script src="js/03-api.js"></script>
+<script src="js/04-helpers.js"></script>
+<script src="js/05-startup.js"></script>
+<script src="js/06-home.js"></script>
+<script src="js/07-queue.js"></script>
+<script src="js/08-appointments.js"></script>
+<script src="js/09-briefing.js"></script>
+<script src="js/10-analytics.js"></script>
+<script src="js/11-fitness.js"></script>
+<script src="js/12-search.js"></script>
+<script src="js/13-voice.js"></script>
+<script>
+// ── Bootstrap ────────────────────────────────────────────────
+checkDesktop();
+window.addEventListener('resize', checkDesktop);
+gotoTab('home');
+showSkeleton('home-cnt'); showSkeleton('queue-cnt');
+// Load cache first (instant), then live data
+const hadCache = loadCache();
+loadAll(); // always load live (cache shown immediately if available)
+setInterval(()=>{ if(!document.hidden) loadAll(); }, 90000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadAll(); });
+// Desktop shortcut hint
+setTimeout(()=>{
+  if(document.body.classList.contains('desktop'))
+    toast('Shortcuts: 1-5 tabs · N new patient · B book · / search', 3500);
+}, 1500);
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.querySelectorAll('#hhhLogo,#sidebarLogo').forEach(el=>el.src=LOGO_SRC);
+  initVoice();
+});
+setTimeout(()=>{
+  document.querySelectorAll('#hhhLogo,#sidebarLogo').forEach(el=>{ if(!el.src||el.src===window.location.href) el.src=LOGO_SRC; });
+  initVoice();
+}, 200);
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape') document.querySelectorAll('.mov.on').forEach(m=>m.classList.remove('on'));
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT') return;
+  if(e.key==='1') gotoTab('home');
+  if(e.key==='2') gotoTab('queue');
+  if(e.key==='3') gotoTab('appts');
+  if(e.key==='4') gotoTab('briefing');
+  if(e.key==='5') gotoAnalytics();
+  if(e.key==='n'||e.key==='N') showAddForm('consultation');
+  if(e.key==='b'||e.key==='B') openApptBooking(todayStr(1),'');
+  if(e.key==='/'){ e.preventDefault(); showSearch(); }
+});
+window.addEventListener('popstate', ()=>{ if(S.stack.length) goBack(); });
+</script>
+</html>

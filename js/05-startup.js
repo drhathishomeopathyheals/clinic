@@ -1,0 +1,241 @@
+// 05-STARTUP.JS
+
+async function loadAll(){
+  if(S.demoMode)return;
+  try{
+    const[cr,ar,tr,ir]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i)]);
+    
+    if(cr.length){
+      // Remember any patients added this session not yet in sheet
+      const sessionPts=S.patients.filter(p=>p._session);
+      S.patients=cr.filter(r=>r[0]&&r[0]!=='VisitID').map((r,i)=>({
+        id:r[0],rowIdx:i+2,tab:CFG.TABS.c,ts:r[1]||'',
+        first:r[2]||'',last:r[3]||'',mobile:r[4]||'',location:r[5]||'',
+        ptype:r[6]||'New Patient',complaint:r[7]||'',notes:r[8]||'',
+        status:(r[9]||'Waiting').trim(),doctorNote:r[10]||'',amount:r[11]||'',
+        followup:r[12]||'',isAppt:r[14]==='Yes',apptTime:(()=>{const v=String(r[15]||'');const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:r[17]||'',
+        source:r[16]||'',time:fmtTime(r[1]),type:'Consultation',
+        paymentCollected:(r[9]||'').trim()==='Checked Out'||(r[9]||'').trim()==='Done'&&!!(r[11]&&r[11]!='')
+      }));
+      // Re-add session patients whose row hasn't appeared in sheet yet
+      const sheetIds=new Set(S.patients.map(p=>p.id));
+      sessionPts.forEach(p=>{if(!sheetIds.has(p.id))S.patients.unshift(p);});
+    }
+    if(ar.length){
+      const sessionAppts=S.appointments.filter(a=>a._session);
+      S.appointments=ar.filter(r=>r[0]&&r[0]!=='AppointmentID').map((r,i)=>({
+        id:r[0],rowIdx:i+2,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
+        mobile:r[4]||'',location:r[5]||'',date:r[6]||'',slot:r[7]||'',
+        reason:r[8]||'',bookedBy:r[9]||'',status:r[10]||'Booked',
+        history:[],checkedIn:r[12]==='Yes',linkedVisit:r[13]||'',source:r[14]||''
+      }));
+      const sheetApptIds=new Set(S.appointments.map(a=>a.id));
+      sessionAppts.forEach(a=>{if(!sheetApptIds.has(a.id))S.appointments.unshift(a);});
+    }
+    if(ir.length){
+      const sessionInqs=(S.inquiries||[]).filter(i=>i._session);
+      S.inquiries=ir.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
+        id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
+        mobile:r[4]||'',location:r[5]||'',query:r[6]||'',
+        notes:r[9]||'',status:r[8]||'No',detail:r[6]||''
+      }));
+      const sheetInqIds=new Set(S.inquiries.map(i=>i.id));
+      sessionInqs.forEach(i=>{if(!sheetInqIds.has(i.id))S.inquiries.unshift(i);});
+    }
+    if(tr.length){
+      const sessionTasks=S.tasks.filter(t=>t._session);
+      S.tasks=tr.filter(r=>r[0]&&r[0]!=='TaskID').map((r,i)=>({
+        id:r[0],rowIdx:i+2,createdAt:r[1]||'',due:r[2]||'',type:r[3]||'',
+        name:r[4]||'',mobile:r[5]||'',detail:r[6]||'',status:r[7]||'Pending',
+        linkedAppt:r[9]||'',linkedVisit:r[10]||'',retryCount:parseInt(r[11])||0,
+        actionHistory:r[12]||'',resolvedAt:r[13]||'',
+        carriedOver:r[14]==='Yes',daysOverdue:parseInt(r[15])||0,calledAt:r[16]||''
+      }));
+      const today=todayStr();
+      S.tasks.forEach(t=>{if(t.status==='Pending'&&t.due&&t.due<today&&t.type!=='Appointment confirmation'){t.daysOverdue=Math.floor((new Date(today)-new Date(t.due))/86400000);t.carriedOver=true;}});
+    }
+    // Load medicine collection
+    try{
+      const mr=await shRead(CFG.TABS.m);
+      if(mr.length>1){
+        // Add to S.patients as medicine type entries for history tracking
+        const medRows=mr.filter(r=>r[0]&&r[0]!=='VisitID').map(r=>({
+          id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
+          mobile:r[4]||'',complaint:r[5]||'',location:r[6]||'',
+          amount:r[7]||'',type:'Medicine',ptype:'Medicine Collection',
+          status:'Done',rowIdx:0
+        }));
+        S.patients.push(...medRows);
+      }
+    }catch(e){}
+    // Load patients master tab if available
+    try{
+      const pr=await shRead(CFG.TABS.p);
+      if(pr.length>1){
+        // Merge DOB and location data from Patients tab into S.patients
+        const mobMap={};
+        pr.filter(r=>r[0]&&r[0]!=='Mobile').forEach(r=>{
+          mobMap[r[0]]={dob:r[7]||'',location:r[3]||''};
+        });
+        S.patients.forEach(p=>{
+          if(mobMap[p.mobile]){
+            if(!p.dob&&mobMap[p.mobile].dob) p.dob=mobMap[p.mobile].dob;
+            if(!p.location&&mobMap[p.mobile].location) p.location=mobMap[p.mobile].location;
+          }
+        });
+      }
+    }catch(e){}
+    // Load fitness certs
+    try{
+      const fr=await shRead(CFG.TABS.fc);
+      if(fr.length){
+        const sessionFit=(S.fitnessCerts||[]).filter(f=>f._session);
+      S.fitnessCerts=fr.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
+          id:r[0],ts:r[1]||'',first:r[2]||'',last:r[3]||'',age:r[4]||'',sex:r[5]||'',
+          mobile:r[6]||'',aadhar:r[7]||'',cert:r[8]||'',amount:r[9]||'',
+          payStatus:r[10]||'',status:r[11]||'Done'
+        }));
+        const sheetFitIds=new Set(S.fitnessCerts.map(f=>f.id));
+        sessionFit.forEach(f=>{if(!sheetFitIds.has(f.id))S.fitnessCerts.unshift(f);});
+      }
+    }catch(e){}
+    calcRepeat();renderAll();updateBadges();saveCache();
+  }catch(e){console.error('Load:',e);}
+}
+
+function renderAll(){buildNavs();renderTab();}
+
+
+function renderTab(){
+  if(S.tab==='home')renderHome();
+  if(S.tab==='queue')renderQueue();
+  if(S.tab==='appts')renderCalendar();
+  if(S.tab==='briefing')renderBriefing();
+  if(S.tab==='analytics')renderAnalyticsGate();
+  if(S.tab==='search')renderSearchRecent();
+}
+
+function updateBadges(){
+  // Queue badge: patients actively in queue (Waiting + Call In + In Room)
+  const today=todayStr();
+  const qCount=S.patients.filter(p=>
+    (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room')&&
+    (p.ts||'').startsWith(today)
+  ).length;
+  const qEl=document.getElementById('nb-q');
+  if(qEl){qEl.style.display=qCount>0?'flex':'none';qEl.textContent=qCount;}
+
+  // Briefing badge: overdue tasks + unclosed visits + payments pending
+  const tasks=S.tasks.filter(t=>
+    (t.status==='Pending'||t.status==='No Answer')&&
+    t.status!=='Done'&&t.due<=today&&
+    t.type!=='Google Review'
+  ).length;
+  const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In').length;
+  const payments=S.patients.filter(p=>(p.status==='Done'||p.status==='Checked Out')&&p.amount&&!p.paymentCollected&&(p.ts||'').startsWith(today)).length;
+  const brCount=tasks+unclosed+payments;
+  const brEl=document.getElementById('nb-br');
+  if(brEl){brEl.style.display=brCount>0?'flex':'none';brEl.textContent=brCount;}
+}
+
+function pauseRefresh(){} // no-op — using smart merge instead
+
+
+function manualRefresh(){
+  const btn=document.getElementById('refresh-btn');
+  if(btn){btn.style.opacity='0.5';btn.style.pointerEvents='none';}
+  toast('🔄 Refreshing…');
+  loadAll().then(()=>{
+    toast('✅ Data refreshed');
+    if(btn){btn.style.opacity='1';btn.style.pointerEvents='';}
+  }).catch(()=>{
+    toast('⚠️ Could not refresh — check connection');
+    if(btn){btn.style.opacity='1';btn.style.pointerEvents='';}
+  });
+}
+
+function setupPAC(inputId, opts){
+  // opts: { onSelect(patient), onNew(query), dropId }
+  const inp = document.getElementById(inputId);
+  if(!inp) return;
+  // Wrap in relative div if not already
+  if(!inp.parentElement.classList.contains('pac-wrap')){
+    const wrap = document.createElement('div');
+    wrap.className = 'pac-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+  }
+  // Create drop
+  let drop = document.getElementById(opts.dropId);
+  if(!drop){
+    drop = document.createElement('div');
+    drop.id = opts.dropId;
+    drop.className = 'pac-drop';
+    drop.style.display = 'none';
+    inp.parentElement.appendChild(drop);
+  }
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim().toLowerCase();
+    if(!q || q.length < 2){ drop.style.display='none'; return; }
+    const isNum = /^\d+$/.test(q);
+    // Deduplicate by mobile — keep most recent visit
+    const seen = {};
+    S.patients.forEach(p => {
+      const name = (p.first+' '+p.last).toLowerCase();
+      const mob = (p.mobile||'').replace(/\s/g,'');
+      if(name.includes(q) || mob.includes(q)){
+        if(!seen[mob] || new Date(p.ts) > new Date(seen[mob].ts)) seen[mob] = p;
+      }
+    });
+    const results = Object.values(seen).slice(0,8);
+    if(!results.length && (!isNum || q.length < 10)){
+      drop.style.display='none'; return;
+    }
+    let h = '';
+    results.forEach(p => {
+      const [bg,tc] = avColor(p.first);
+      h += `<div class="pac-item" onclick="pacSelect('${opts.dropId}','${p.id}')">
+        <div class="pac-av" style="background:${bg};color:${tc}">${initials(p.first,p.last)}</div>
+        <div><div class="pac-nm">${p.first} ${p.last}</div>
+        <div class="pac-det">${p.mobile||''}${p.location?' · '+p.location:''}${p.complaint?' · '+p.complaint.substring(0,30):''}</div></div>
+      </div>`;
+    });
+    if(isNum && q.length === 10 && !results.length){
+      h += `<div class="pac-new" onclick="pacNew('${opts.dropId}','${q}')">➕ New patient — ${q}</div>`;
+    } else if(results.length === 0){
+      h += `<div class="pac-new" onclick="pacNew('${opts.dropId}','${q}')">➕ Add as new patient</div>`;
+    }
+    drop.innerHTML = h;
+    drop.style.display = 'block';
+    // Store callbacks
+    drop._onSelect = opts.onSelect;
+    drop._onNew = opts.onNew;
+  });
+  // Close on outside click
+  document.addEventListener('click', e => {
+    if(!inp.parentElement.contains(e.target)) drop.style.display='none';
+  }, true);
+}
+
+function pacSelect(dropId, patientId){
+  const drop = document.getElementById(dropId);
+  if(!drop) return;
+  const p = S.patients.find(x=>x.id===patientId);
+  if(p && drop._onSelect) drop._onSelect(p);
+  drop.style.display = 'none';
+}
+
+function pacNew(dropId, query){
+  const drop = document.getElementById(dropId);
+  if(!drop) return;
+  if(drop._onNew) drop._onNew(query);
+  drop.style.display = 'none';
+}
+
+async function shClear(tab){
+  // Apps Script does not support clear via shAppend
+  // syncPatientsTab therefore APPENDS rows — sheet accumulates over time
+  // Acceptable for Patients tab — deduplicate by Mobile in sheet using
+  // Data → Remove duplicates on column A
+  return;
+}
