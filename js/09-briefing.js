@@ -692,8 +692,16 @@ function briefingTaskCard(t){
 
 function showCallOutcome(type, id){
   // type = 'appt' | 'task'
-  const outcomeEl = document.getElementById('cc-outcome-'+id);
-  if(!outcomeEl) return;
+  let outcomeEl = document.getElementById('cc-outcome-'+id);
+  if(!outcomeEl){
+    // Card not in DOM yet — render briefing first then retry ONCE only
+    if(showCallOutcome._retrying) { showCallOutcome._retrying=false; return; }
+    showCallOutcome._retrying=true;
+    renderBriefing();
+    setTimeout(()=>showCallOutcome(type,id),300);
+    return;
+  }
+  showCallOutcome._retrying=false;
   outcomeEl.style.display = 'block';
   outcomeEl.innerHTML = `
     <div class="cc-outcome-lbl" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--texts);margin-bottom:8px">Call outcome</div>
@@ -888,6 +896,8 @@ function outcomeNoAnswer(type, id, notReachable=false){
     if(outcomeEl)outcomeEl.innerHTML=`<div style="font-size:11px;color:var(--texts);padding-top:6px">📵 ${label} logged · showing in tomorrow's calls</div>`;
   }
   updateBadges();
+  // Re-render briefing after short delay so card updates reliably
+  setTimeout(()=>renderBriefing(),600);
 }
 
 function closeTaskAction(id, reopen=false){

@@ -355,8 +355,7 @@ ${CFG.REVIEW}`):'';
 
   // Book appointment slot — secondary CTA
   h+=`<div style="display:flex;gap:8px">
-    <button class="btn bbl" style="flex:1;min-height:46px;font-size:14px" onclick="openApptBooking(todayStr(),'');setTimeout(()=>{fillBookPatient('${mobile}',todayStr());},60)">📅 Book today</button>
-    <button class="btn bbl" style="flex:1;min-height:46px;font-size:14px" onclick="openApptBooking(todayStr(1),'');setTimeout(()=>{fillBookPatient('${mobile}',todayStr(1));},60)">📅 Book tomorrow</button>
+    <button class="btn bbl" style="flex:1;min-height:46px;font-size:14px" onclick="openApptBooking(todayStr(),'');setTimeout(()=>{fillBookPatient('${mobile}',todayStr());},60)">📅 Book appointment</button>
   </div>`;
 
   // Contact row

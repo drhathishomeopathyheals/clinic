@@ -126,6 +126,18 @@ async function saveUpdate(){
   // ── Background sheet save ──
   if(p.rowIdx)shPutRow(p.tab,p.rowIdx,{J:'Checked Out',K:note,L:amt,M:p.followup});
 
+  // ── If not already a Consultation row — write to Consultations on checkout ──
+  if(p.tab!==CFG.TABS.c){
+    const cid=uid();
+    const crow=[cid,p.ts,p.first,p.last||'',p.mobile,p.location||'',
+      p.type==='Inquiry'?'Inquiry Patient':'Medicine Collection',
+      p.complaint||'','','Checked Out',note,amt,p.followup||'',
+      '','','',p.source||'',p.dob||''];
+    shAppend(CFG.TABS.c,crow);
+    // Update patient record to point to Consultations tab
+    p.tab=CFG.TABS.c;
+  }
+
   // ── Create follow-up task ──
   if(fu&&fuMode==='needed'){
     const days=parseInt(fu);
