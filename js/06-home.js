@@ -391,11 +391,11 @@ async function submitAdd(){
     if(e){e.textContent=msg;e.style.display='block';}
     document.getElementById(focusId)?.focus();
   };
-  if(!first){showAErr('Please enter first name','a-first');return;}
-  if(type==='inquiry'&&mob&&mob.length!==10){showAErr('Mobile must be 10 digits','a-mob');return;}
-  if((type==='consultation')&&!mob){showAErr('Mobile number is required','a-mob');return;}
-  if(mob&&mob.length!==10){showAErr('Mobile must be exactly 10 digits','a-mob');return;}
-  if(type==='consultation'&&!complaint){showAErr('Please enter the chief complaint','a-cc');return;}
+  if(!first){hideSpinner();showAErr('Please enter first name','a-first');return;}
+  if(type==='inquiry'&&mob&&mob.length!==10){hideSpinner();showAErr('Mobile must be 10 digits','a-mob');return;}
+  if((type==='consultation')&&!mob){hideSpinner();showAErr('Mobile number is required','a-mob');return;}
+  if(mob&&mob.length!==10){hideSpinner();showAErr('Mobile must be exactly 10 digits','a-mob');return;}
+  if(type==='consultation'&&!complaint){hideSpinner();showAErr('Please enter the chief complaint','a-cc');return;}
 
   calcRepeat();
   const isRepeat=mob?S.patients.some(p=>p.mobile===mob):false;
@@ -519,6 +519,7 @@ function submitAddAsBooking(){
   if(!first){
     const err=document.getElementById('a-err');
     if(err){err.textContent='Please enter at least a first name';err.style.display='block';}
+    hideSpinner();
     return;
   }
   // Capture ALL form data before navigating away

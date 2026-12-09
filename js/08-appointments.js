@@ -165,7 +165,7 @@ function fillBookPatient(mobile, date){
 
 async function confirmBook(){
   showSpinner();
-  if(S._bookingInProgress)return;
+  if(S._bookingInProgress){hideSpinner();return;}
   S._bookingInProgress=true;
   toast('📅 Booking…');
   const confirmBtn=document.querySelector('#book-mov button[onclick*="confirmBook"]');
@@ -263,7 +263,8 @@ function showApptDetail(aid){
 }
 
 async function updApptSt(aid,st){
-  const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  showSpinner();
+  const a=S.appointments.find(x=>x.id===aid);if(!a){hideSpinner();return;}
   const prev=a.status;a.status=st;
   if(!a.history)a.history=[];
   a.history.push({from:prev,to:st,at:nowTs()});
@@ -275,12 +276,14 @@ async function updApptSt(aid,st){
   }
   haptic();
   const msgs={'Confirmed':'✅ Appointment confirmed','No Show':'⚠️ Marked as no show','Cancelled':'❌ Appointment cancelled','Booked':'↩ Appointment reactivated'};
+  hideSpinner();
   toast(msgs[st]||`Status updated to ${st}`);
   renderAll();updateBadges();
   showApptDetail(aid);
 }
 
 async function checkInAppt(aid){
+  showSpinner();
   const a=S.appointments.find(x=>x.id===aid);if(!a)return;
   if(a.checkedIn){toast('Already checked in');return;}
   if(a.status==='Cancelled'){toast('Cannot check in — appointment was cancelled');return;}
@@ -288,6 +291,7 @@ async function checkInAppt(aid){
   haptic();
   // Optimistic — update UI immediately
   renderAll();updateBadges();
+  hideSpinner();
   toast(`✅ ${a.first} ${a.last} checked in → added to queue`);
   if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,'Completed');shPut(CFG.TABS.a,`M${a.rowIdx}`,'Yes');}
   calcRepeat();
@@ -392,6 +396,7 @@ function setRsD(off){
 }
 
 async function confirmRs(){
+  showSpinner();
   const date=document.getElementById('rs-date').value;
   const errEl=document.getElementById('rs-err');
   if(!date||!S.rsSlot){errEl.textContent='Please select a date and slot';errEl.style.display='block';return;}
@@ -406,6 +411,7 @@ async function confirmRs(){
   if(_tR?.rowIdx) task.rowIdx=_tR.rowIdx;
   haptic();
   const rsSlot=S.rsSlot;
+  hideSpinner();
   toast(`✅ Rescheduled to ${fmtDateSh(date)} at ${CFG.SL[rsSlot]||rsSlot}`);
   closeM('rs-mov');
   S.rsSlot='';

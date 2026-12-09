@@ -82,8 +82,8 @@ function openUpdateM(pid){
 
 async function saveUpdate(){
   showSpinner();
-  if(S._saveInProgress)return;
-  const p=S.patients.find(x=>x.id===_uid);if(!p)return;
+  if(S._saveInProgress){hideSpinner();return;}
+  const p=S.patients.find(x=>x.id===_uid);if(!p){hideSpinner();return;}
   const note=document.getElementById('um-note').value.trim();
   const amt=document.getElementById('um-amt').value.trim();
   const fu=document.getElementById('um-fu').value;
@@ -125,6 +125,7 @@ async function saveUpdate(){
   S._saveInProgress=false;
   renderAll();updateBadges();
   const toastMsg=payMode==='notneeded'?`✓ ${p.first} checked out — no payment`:`✅ ${p.first} checked out — ₹${parseInt(amt).toLocaleString('en-IN')} received`;
+  hideSpinner();
   toast(toastMsg);
 
   // ── Background sheet save ──
