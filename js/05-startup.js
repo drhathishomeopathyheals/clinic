@@ -154,7 +154,7 @@ function updateBadges(){
   const tasks=S.tasks.filter(t=>
     (t.status==='Pending'||t.status==='No Answer')&&
     t.status!=='Done'&&t.due<=today&&
-    t.type!=='Google Review'
+    t.type!=='Google Review'&&t.type!=='No show'&&t.type!=='Doctor Review'
   ).length;
   const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In').length;
   const payments=S.patients.filter(p=>{

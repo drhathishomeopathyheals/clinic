@@ -103,8 +103,12 @@ function parseTs(ts){
   }
   // Handle M/DD/YYYY HH:MM:SS — Google Apps Script raw Date.toString() format
   // e.g. "12/01/2026 20:10:04" = Dec 1 2026, or "12/08/2026 18:19:00" = Dec 8 2026
+  // MM/DD/YYYY with time: "12/05/2026 20:10:04"
   const usDatetime=ts.match(/^(\d{1,2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
   if(usDatetime) return new Date(parseInt(usDatetime[3]),parseInt(usDatetime[1])-1,parseInt(usDatetime[2]),parseInt(usDatetime[4]),parseInt(usDatetime[5]));
+  // MM/DD/YYYY plain: "12/05/2026"
+  const usDate=ts.match(/^(\d{1,2})\/(\d{2})\/(\d{4})$/);
+  if(usDate) return new Date(parseInt(usDate[3]),parseInt(usDate[1])-1,parseInt(usDate[2]));
   // Handle D/M/YYYY vs M/D/YYYY slash formats
   const slashMatch=ts.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if(slashMatch){

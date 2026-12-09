@@ -17,3 +17,10 @@ async function shPutRow(tab,rowIdx,cellMap){
 async function shPut(tab,cell,val){
   try{const r=await fetch(`${CFG.SCRIPT_URL}?action=put&tab=${encodeURIComponent(tab)}&cell=${encodeURIComponent(cell)}&val=${encodeURIComponent(val)}`);return await r.json()}catch(e){return null}
 }
+async function shUpsert(tab, keyCol, keyVal, row){
+  // Upsert: find row where column keyCol === keyVal, update it; else append
+  try{
+    const r=await fetch(`${CFG.SCRIPT_URL}?action=upsert&tab=${encodeURIComponent(tab)}&keyCol=${encodeURIComponent(keyCol)}&keyVal=${encodeURIComponent(keyVal)}&row=${encodeURIComponent(JSON.stringify(row))}`);
+    return await r.json();
+  }catch(e){return null;}
+}

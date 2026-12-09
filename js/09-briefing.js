@@ -22,7 +22,10 @@ function renderBriefing(){
   // CALLS: all calls merged — appt confirmations + follow-ups + inquiries
   const allCallTasks=S.tasks.filter(t=>
     (t.status==='Pending'||t.status==='No Answer')&&t.due<=today&&
-    t.type!=='Google Review'
+    t.type!=='Google Review'&&t.type!=='Doctor Review'&&t.type!=='No show'
+  );
+  const doctorReviewTasks=S.tasks.filter(t=>
+    t.status==='Pending'&&t.type==='Doctor Review'
   );
   const todayAppts=S.appointments.filter(a=>
     a.date===today&&a.status!=='Cancelled'&&a.status!=='Completed'&&
@@ -54,7 +57,7 @@ function renderBriefing(){
   }).sort((a,b)=>b.date-a.date).slice(0,8);
 
   // TOMORROW
-  const tomorrowAppts=S.appointments.filter(a=>a.date===tomorrow&&a.status!=='Cancelled');
+  const tomorrowAppts=S.appointments.filter(a=>a.date===tomorrow&&a.status!=='Cancelled'&&!S.closedApptReminders?.has(a.id));
 
   // EOD
   const eodRev=tp.reduce((s,p)=>s+(parseInt(p.amount)||0),0);
@@ -66,7 +69,16 @@ function renderBriefing(){
   const activeCallTasks=allCallTasks.filter(t=>t.status!=='Done'&&t.status!=='Resolved');
   // Only count appt reminders not closed by user this session
   const activeApptReminders=todayAppts.filter(a=>!S.closedApptReminders?.has(a.id));
-  const callsCount=activeCallTasks.length+activeApptReminders.length;
+  const apptMobilesSet=new Set(todayAppts.map(a=>String(a.mobile)));
+  const apptIdsSet=new Set(todayAppts.map(a=>a.id));
+  const dedupedCallTasks=activeCallTasks.filter(t=>{
+    if(t.type==='Confirmation call'&&t.linkedAppt&&apptIdsSet.has(t.linkedAppt)) return false;
+    if(t.type==='Confirmation call'&&apptMobilesSet.has(String(t.mobile))) return false;
+    if(t.detail?.toLowerCase().includes('no show')) return false;
+    if(t.detail?.toLowerCase().includes('not visiting')) return false;
+    return true;
+  });
+  const callsCount=dedupedCallTasks.length+activeApptReminders.length;
   const sub=document.getElementById('br-sub');
   if(sub)sub.textContent=`${urgentCount} urgent · ${callsCount} calls`;
 
@@ -106,7 +118,7 @@ function renderBriefing(){
         </div>
         <div class="tc-acts">
           <button class="btn bgrs bxs" onclick="openUpdateM('${p.id}')">Collect payment →</button>
-          ${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! Your prescription from '+CFG.DR_NAME+' is ready. Thank you! 🏥')}" class="btn bgr bxs" style="text-decoration:none">WA</a>`:''}
+          ${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! Your prescription from '+CFG.DR_NAME+' is ready. Thank you! 🏥')}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
         </div>
       </div>`;
     });
@@ -119,9 +131,36 @@ function renderBriefing(){
     todayAppts.forEach(a=>{
       h+=briefingApptCard(a);
     });
-    // All other call tasks
+    // All other call tasks — skip duplicates already shown as appointment cards
+    // and skip tasks for no-show/not-visiting outcomes (appointment already handled)
+    const apptMobiles=new Set(todayAppts.map(a=>String(a.mobile)));
+    const apptIds=new Set(todayAppts.map(a=>a.id));
     allCallTasks.forEach(t=>{
+      // Skip if this is a confirmation call for a TODAY appointment already shown above
+      if(t.type==='Confirmation call'&&t.linkedAppt&&apptIds.has(t.linkedAppt)) return;
+      // Skip if same mobile already shown as appointment card today
+      if(t.type==='Confirmation call'&&apptMobiles.has(String(t.mobile))) return;
+      // Skip no-show tasks — these are informational, not actionable calls
+      if(t.detail?.toLowerCase().includes('no show')) return;
+      // Skip not visiting tasks — doctor review handled elsewhere
+      if(t.detail?.toLowerCase().includes('not visiting')) return;
       h+=briefingTaskCard(t);
+    });
+  }
+
+  // ══ SECTION 2b: DOCTOR REVIEW ══════════════════════════════════
+  if(doctorReviewTasks.length){
+    h+=`<div class="bsec-hdr action">🩺 Doctor review (${doctorReviewTasks.length})</div>`;
+    doctorReviewTasks.forEach(t=>{
+      h+=`<div class="btc" id="btc-${t.id}">
+        <div class="btc-top">
+          <div>
+            <div class="btc-name">${t.name}</div>
+            <div class="btc-det">${t.detail||''}</div>
+          </div>
+          <button class="btn bo bxs" onclick="dismissTask('${t.id}')">✓ Noted</button>
+        </div>
+      </div>`;
     });
   }
 
@@ -172,7 +211,7 @@ function renderBriefing(){
             </div>
           </div>
           <div class="tc-acts">
-            ${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! 🌿 Hope you are doing well. Time for your next appointment at '+CFG.DR_NAME+'\'s clinic? Reply to book! 🏥')}" class="btn bgr bxs" style="text-decoration:none">WA</a>`:''}
+            ${p.mobile?`<a href="${waLink(p.mobile,'Hi '+p.first+'! 🌿 Hope you are doing well. Time for your next appointment at '+CFG.DR_NAME+'\'s clinic? Reply to book! 🏥')}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
             <button class="btn bsl bxs" onclick="dismissLapsed('${p.mobile}');renderBriefing()">Dismiss</button>
           </div>
         </div>`;}).join('')}
@@ -276,7 +315,7 @@ function briefingApptCard(a){
     <div class="tc-acts" id="btc-acts-${a.id}">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         <a href="tel:${a.mobile}" class="btn bred bsm" onclick="showCallOutcome('appt','${a.id}')">📞 Call</a>
-        ${waMsg?`<a href="${waMsg}" class="btn bgrs bsm">WA</a>`:''}
+        ${waMsg?`<a href="${waMsg}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
       </div>
     </div>
     <div class="cc-outcome" id="cc-outcome-${a.id}"></div>
@@ -370,7 +409,7 @@ function taskCard(t){
     </div>
     <div class="tc-acts">
       ${!isDone?(!t.calledAt?`<button class="btn br bxs" id="tc-call-${t.id}" onclick="actionTask('${t.id}','call')" style="display:inline-flex;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Call</button>`:`<button class="btn bsl bxs" style="opacity:.6;text-decoration:line-through" style="display:inline-flex;align-items:center;gap:4px;opacity:.6;text-decoration:line-through"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Called</button>`):''}
-      ${waMsg&&!isDone?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none" style="display:inline-flex;align-items:center;gap:5px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA</a>`:''}
+      ${waMsg&&!isDone?`<a href="${waMsg}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
 
       ${(t.type==='Follow-up call'||t.type==='No show'||t.type==='Rebook slot')&&!isDone?fuBookBtn(t):''}
       ${t.type==='Follow-up call'&&!isDone?`<button class="btn bsl bxs" onclick="fuNotNeeded('${t.id}')">No follow-up needed</button>`:''}
@@ -390,7 +429,7 @@ function inquiryCallbackCard(t){
     </div>
     <div class="tc-acts" id="tc-acts-${t.id}">
       ${t.mobile?`<a href="tel:${t.mobile}" class="btn br bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Call</a>`:''}
-      ${waMsg?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA</a>`:''}
+      ${waMsg?`<a href="${waMsg}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
       <button class="btn bgr bxs" onclick="inquiryBookAppt('${t.id}')">Book appointment</button>
     </div>
     <div style="display:flex;gap:6px;padding-top:8px;border-top:0.5px solid var(--border);margin-top:6px">
@@ -452,7 +491,7 @@ function apptTaskCard(a,when){
   </div>
   <div class="tc-acts">
     ${a.mobile?`<a href="tel:${a.mobile}" class="btn br bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px" onclick="showCallOutcome('appt','${a.id}')">${ph} Call</a>`:''}
-    ${waMsg?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px">${ch} WA</a>`:''}
+    ${waMsg?`<a href="${waMsg}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
     ${a.status!=='Confirmed'?`<button class="btn bgr bxs" onclick="updApptSt('${a.id}','Confirmed')">✓ Confirmed</button>`:''}
     <button class="btn bam bxs" onclick="openRs('${a.id}')">↩ Reschedule</button>
     ${when==='today'&&!a.checkedIn?`<button class="btn br bxs" onclick="checkInAppt('${a.id}')">Check in →</button>`:''}
@@ -682,7 +721,7 @@ function briefingTaskCard(t){
     <div class="tc-acts" id="btc-acts-${t.id}">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         <a href="tel:${t.mobile}" class="btn bred bsm" onclick="showCallOutcome('task','${t.id}')">📞 Call</a>
-        ${waMsg?`<a href="${waMsg}" class="btn bgrs bsm">WA</a>`:''}
+        ${waMsg?`<a href="${waMsg}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
         <button class="btn bsl bsm" style="color:var(--texts)" onclick="dismissTask('${t.id}')">✕ Dismiss</button>
       </div>
     </div>

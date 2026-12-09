@@ -419,23 +419,43 @@ async function syncPatientRow(patient){
   if(S.demoMode) return;
   if(!patient?.mobile) return;
   try {
-    // Count all visits for this mobile
-    const visits = S.patients.filter(p => p.mobile === patient.mobile).length;
+    const mob = String(patient.mobile);
+    // All visits for this mobile across consultations
+    const allVisits = S.patients.filter(p=>String(p.mobile)===mob);
+    const totalVisits = allVisits.length;
+    const totalRevenue = allVisits.reduce((s,p)=>s+(parseInt(p.amount)||0),0);
+    // First visit date
+    const sortedVisits = allVisits.filter(p=>p.ts).sort((a,b)=>parseTs(a.ts)-parseTs(b.ts));
+    const fmtDate = ts => { if(!ts)return''; const d=parseTs(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+    const firstVisit = sortedVisits.length?fmtDate(sortedVisits[0].ts):'';
+    const lastVisit = fmtDate(patient.ts);
+    // Tags
+    const tags = [];
+    if(totalVisits>=3) tags.push('Repeat');
+    if(totalRevenue>=5000) tags.push('High Value');
+    const daysSince = patient.ts?(Date.now()-parseTs(patient.ts).getTime())/86400000:999;
+    if(daysSince>180) tags.push('Lapsed');
+    // Row matches existing Patients tab column order:
+    // A=Mobile, B=First, C=Last, D=Location, E=LastComplaint, F=LastVisit,
+    // G=TotalVisits, H=DOB, I=Source, J=Gender, K=FirstVisit, L=TotalRevenue, M=Tags
     const row = [
-      patient.mobile,
+      mob,
       patient.first||'',
       patient.last||'',
       patient.location||'',
       patient.complaint||'',
-      patient.ts ? (()=>{const d=parseTs(patient.ts);const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;})() : '',
-      visits,
-      patient.dob||''
+      lastVisit,
+      totalVisits,
+      patient.dob||'',
+      patient.source||'',
+      patient.gender||'',
+      firstVisit,
+      totalRevenue,
+      tags.join(', ')
     ];
-    // Try to find existing row in Patients tab by mobile
-    // Use shFind if available, else just append (sheet will have duplicates — ok for now)
-    // Best practice: Apps Script would deduplicate on mobile. We just append latest record.
-    await shAppend(CFG.TABS.p, row);
-  } catch(e){ /* silent fail — Patients tab is a convenience, not critical */ }
+    // Upsert — update existing row for this mobile, or insert new
+    await shUpsert(CFG.TABS.p, 'A', mob, row);
+  } catch(e){ /* silent fail */ }
 }
 
 async function syncPatientsTab(){
@@ -492,5 +512,22 @@ function showDrill(type,label){
   if(type==='new')filtered=pts.filter(p=>!p.isRepeat);
   if(type==='complaint')filtered=pts.filter(p=>p.complaint.toLowerCase().trim()===label.toLowerCase());
   if(type==='location')filtered=pts.filter(p=>p.location.trim()===label);
-  document.getElementById('drill-cnt').innerHTML=filtered.length?filtered.map(p=>{const live=S.patients.find(x=>x.id===p.id)||p;return queueCard(live,live.status);}).join(''):`<div class="empty"><div class="empty-ic">🔍</div><p>No patients found</p></div>`;
+  document.getElementById('drill-cnt').innerHTML=filtered.length?filtered.map(p=>{
+      const live=S.patients.find(x=>x.id===p.id)||p;
+      const st=live.status;
+      const sc={Waiting:'b-amber','Call In':'b-blue','In Room':'b-green','Checked Out':'b-grey',Done:'b-grey'}[st]||'b-grey';
+      const amtHtml=live.amount?`<span style="font-size:var(--fs-sm);color:var(--texts)"> · ${fmtRev(live.amount)}</span>`:'';
+      const noteHtml=live.doctorNote?`<div class="qc-note">${live.doctorNote}${live.amount?' · '+fmtRev(live.amount):''}</div>`:'';
+      return `<div class="qc" onclick="showP360('${live.id}')">
+        <div class="qc-top">
+          <div>
+            <div class="qc-name">${live.first} ${live.last}</div>
+            <div class="qc-meta">${[live.location,live.time].filter(Boolean).join(' · ')}</div>
+          </div>
+          <span class="badge ${sc}">${st}</span>
+        </div>
+        <div class="qc-cc">${live.complaint||''}</div>
+        ${noteHtml}
+      </div>`;
+    }).join(''):`<div class="empty"><div class="empty-ic">🔍</div><p>No patients found</p></div>`;
 }

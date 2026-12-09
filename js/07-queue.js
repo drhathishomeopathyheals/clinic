@@ -130,6 +130,9 @@ async function saveUpdate(){
   // ── Background sheet save ──
   if(p.rowIdx)shPutRow(p.tab,p.rowIdx,{J:'Checked Out',K:note,L:amt,M:p.followup});
 
+  // ── Upsert Patients master tab ──
+  syncPatientRow(p);
+
   // ── If not already a Consultation row — write to Consultations on checkout ──
   if(p.tab!==CFG.TABS.c){
     const cid=uid();
