@@ -143,7 +143,7 @@ function confirmFitnessPayment(mode){
   haptic();
   const mv1=document.getElementById('mov-fitness');if(mv1)mv1.classList.remove('on');
   _fitPending=null;
-  toast(`✅ ${d.first} ${d.last} — ${d.cert} recorded`);
+  hideSpinner();toast(`✅ ${d.first} ${d.last} — ${d.cert} recorded`);
   // Go to analytics so user can immediately see the cert listed
   setTimeout(()=>{ S.period='today'; gotoTab('analytics'); }, 400);
 }

@@ -64,7 +64,10 @@ function openUpdateM(pid){
   const tgPay=document.querySelectorAll('#tg-pay .to');
   tgPay.forEach((b,i)=>b.classList.toggle('on',i===0));
   const tgFu=document.querySelectorAll('#tg-fu .to');
-  tgFu.forEach((b,i)=>b.classList.toggle('on',b.dataset.v==='none'));
+  // Default follow-up to 'none' for medicine/inquiry patients
+  const _p=S.patients.find(x=>x.id===pid);
+  const _defFu=(_p?.type==='Medicine'||_p?.ptype==='Medicine Collection')?'none':'needed';
+  tgFu.forEach((b,i)=>b.classList.toggle('on',b.dataset.v===_defFu));
   const umErr=document.getElementById('um-err');
   if(umErr)umErr.style.display='none';
   _uid=pid;const p=S.patients.find(x=>x.id===pid);if(!p)return;
@@ -78,6 +81,7 @@ function openUpdateM(pid){
 }
 
 async function saveUpdate(){
+  showSpinner();
   if(S._saveInProgress)return;
   const p=S.patients.find(x=>x.id===_uid);if(!p)return;
   const note=document.getElementById('um-note').value.trim();
@@ -145,7 +149,7 @@ async function saveUpdate(){
       name:`${p.first} ${p.last}`,mobile:p.mobile,
       detail:`${fu}-day follow-up after: ${p.complaint}`,
       status:'Pending',linkedAppt:'',linkedVisit:p.id,
-      retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
+      retryCount:0,_session:true,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
     S.tasks.push(ft);
     shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,ft.name,ft.mobile,ft.detail,ft.status,'Both','',ft.linkedVisit,0,'','','No',0,'']);
     // Google review nudge for meaningful visits
@@ -190,7 +194,7 @@ function lastVisitMap(patients){
 function dismissLapsed(mobile){
   // Use a separate dismissed set — does NOT affect followup field
   S.lapsedDismissed.add(mobile);
-  toast(`✓ Removed from win-back list`);
+  hideSpinner();toast(`✓ Removed from win-back list`);
   renderAll();
 }
 

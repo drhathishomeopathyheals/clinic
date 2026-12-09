@@ -36,7 +36,7 @@ function renderHome(){
   }
   // ── TODAY VIEW (original) ──
   const arriving=S.appointments.filter(a=>a.date===today&&!a.checkedIn&&a.status!=='Cancelled'&&a.status!=='Completed');
-  const pendingPay=todayPatients().filter(p=>p.status==='Done'&&p.amount&&!p.paymentCollected);
+  const pendingPay=todayPatients().filter(p=>(p.status==='Done'||p.status==='Checked Out')&&p.amount&&!p.paymentCollected);
   h+=`<div class="wh">
     <button class="wh-btn" onclick="showAddForm('consultation')"><div class="wh-ic" style="background:#FEF0EF;color:#C0392B"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div><div class="wh-label">Consultation</div><div class="wh-sub">New complaint or follow-up</div></button>
     <button class="wh-btn" onclick="showAddForm('inquiry')"><div class="wh-ic" style="background:#EEF2FC;color:#1A3A8F"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg></div><div class="wh-label">Inquiry</div><div class="wh-sub">Question or callback</div></button>
@@ -373,6 +373,7 @@ function fillAddPatient(mobile){
 }
 
 async function submitAdd(){
+  showSpinner();
   const first=document.getElementById('a-first').value.trim();
   const last=document.getElementById('a-last').value.trim();
   const mob=document.getElementById('a-mob').value.trim();
@@ -457,7 +458,7 @@ async function submitAdd(){
     // Inquiry callback handled in inquiry branch above
     haptic();
     const label=S.isFollowup?'Follow-up':'Consultation';
-    toast(`✅ ${label} added — ${first} in queue`);
+    hideSpinner();toast(`✅ ${label} added — ${first} in queue`);
     // Sync to Patients master tab
     syncPatientRow({mobile:mob,first,last,location:loc,complaint,ts,dob});
     calcRepeat();goBack();setTimeout(()=>renderAll(),100);

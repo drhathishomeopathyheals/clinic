@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#C0392B">
-  <title>Dr. Zalak's Clinic</title>
+  <title>Dr. Hathi's Homeopathy Heals</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -29,7 +29,7 @@
 
 
 <div class="scr on" id="scr-home" data-title="Home">
-  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1>Dr. Zalak's Clinic</h1><p id="home-sub"></p></div><button class="hic" id="refresh-btn" onclick="manualRefresh()" title="Refresh" style="margin-right:4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
+  <div class="hdr"><div class="logo"><img id="hhhLogo" alt="HHH Logo"></div><div class="htitle"><h1 style="font-size:15px;line-height:1.25">Dr. Hathi's<br>Homeopathy Heals</h1><p id="home-sub"></p></div><button class="hic" id="refresh-btn" onclick="manualRefresh()" title="Refresh" style="margin-right:4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
   <div class="desk-title">Home</div>
   <div class="cnt" id="home-cnt"></div>
   <div class="bnav" id="home-nav"></div>
@@ -172,7 +172,8 @@
   <div class="mcard">
     <div class="mh" onclick="closeM('update-mov')"></div>
     <div class="mcnt">
-      <h2 id="um-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px"></h2><p style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px">Record notes · amount · check out</p>
+      <h2 id="um-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px"></h2>
+    <button onclick="this.closest('.mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button><p style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px">Record notes · amount · check out</p>
 
       <!-- Step 1: Payment -->
       <div id="um-step-pay">
@@ -234,6 +235,8 @@
     <div class="mh" onclick="closeM('rs-mov')"></div>
     <div class="mcnt">
       <h2 id="rs-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Reschedule</h2>
+    <button onclick="this.closest('.mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button>
+    <button onclick="this.closest('.mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button>
       <p id="rs-cur" style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px"></p>
       <div style="display:flex;gap:6px;margin-bottom:12px">
         <button class="btn bo bsm bk-day-btn" onclick="setRsD(1)">Tomorrow</button>
@@ -312,6 +315,7 @@
     <div class="mh" onclick="closeM('mov-fitness')"></div>
     <div style="padding:0 16px 4px;flex-shrink:0">
       <h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:2px">Fitness Certificate</h2>
+    <button onclick="this.closest('.mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button>
       <p style="font-size:var(--fs-sm);color:var(--texts)">DMart · School / College · Others</p>
     </div>
     <div class="mcnt" id="fit-cnt">
@@ -381,6 +385,14 @@ gotoTab('home');
 showSkeleton('home-cnt'); showSkeleton('queue-cnt');
 // Load cache first (instant), then live data
 const hadCache = loadCache();
+// Show skeleton while loading if no cache
+if(!hadCache){
+  const hc=document.getElementById('home-cnt');
+  if(hc)hc.innerHTML=`
+    <div class="skel-card"><div class="skel" style="height:20px;width:60%;margin-bottom:10px"></div><div class="skel" style="height:14px;width:40%"></div></div>
+    <div class="skel-card"><div class="skel" style="height:20px;width:70%;margin-bottom:10px"></div><div class="skel" style="height:14px;width:50%"></div></div>
+    <div class="skel-card"><div class="skel" style="height:20px;width:55%;margin-bottom:10px"></div><div class="skel" style="height:14px;width:35%"></div></div>`;
+}
 loadAll(); // always load live (cache shown immediately if available)
 setInterval(()=>{ if(!document.hidden) loadAll(); }, 90000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadAll(); });

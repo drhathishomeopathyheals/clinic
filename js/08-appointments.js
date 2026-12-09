@@ -13,6 +13,14 @@ function renderCalendar(){
       <div class="cal-num">${new Date(d+'T12:00:00').getDate()}</div>
     </div>`;
   }
+  // Add "pick any date" input after the 7-day strip
+  wh += `<div class="cal-day" style="min-width:44px;position:relative" title="Pick any date">
+    <div class="cal-dn" style="font-size:9px">More</div>
+    <input type="date" min="${todayStr()}" value="${S.calDate}" 
+      style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%"
+      onchange="selCalD(this.value)">
+    <div class="cal-num" style="font-size:16px">…</div>
+  </div>`;
   document.getElementById('cw').innerHTML=wh;
   // Slots — PLAIN TABLES, NO FANCY CSS
   function slotsHtml(slots,label){
@@ -74,6 +82,7 @@ function openApptBooking(date, slot, prefillMob=''){
   const d=date||todayStr();
   bkCnt.innerHTML=`
     <h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:12px">Book appointment</h2>
+    <button onclick="document.getElementById('book-mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button>
     <div class="fg">
       <label class="fl">Date</label>
       <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
@@ -155,6 +164,7 @@ function fillBookPatient(mobile, date){
 }
 
 async function confirmBook(){
+  showSpinner();
   if(S._bookingInProgress)return;
   S._bookingInProgress=true;
   toast('📅 Booking…');
@@ -229,9 +239,9 @@ function showApptDetail(aid){
         <!-- Primary actions -->
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           ${a.mobile?`<a href="tel:${a.mobile}" class="btn br bsm" style="text-decoration:none">📞 ${fmtMob(a.mobile)}</a>`:''}
-          ${a.mobile?`<button class="btn bred bsm" onclick="showCallOutcome('appt','${a.id}')">↓ Log call outcome</button>`:''}
-          ${waC?`<a href="${waC}" class="btn bgr bsm" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> WA confirm
+          ${a.mobile?`<button class="btn bred bsm" onclick="showCallOutcome('appt','${a.id}')">📋 Confirmation?</button>`:''}
+          ${waC?`<a href="${waC}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px">
+            <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg>
           </a>`:''}
         </div>
 
@@ -241,8 +251,8 @@ function showApptDetail(aid){
 
         <!-- Status actions -->
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${a.status!=='Confirmed'?`<button class="btn bgr bsm" onclick="updApptSt('${a.id}','Confirmed')">✓ Mark confirmed</button>`:''}
-          <button class="btn bam bsm" onclick="openRs('${a.id}')">↩ Reschedule</button>
+          
+          
           ${isToday&&!a.checkedIn?`<button class="btn br bsm" onclick="checkInAppt('${a.id}')">Check in → queue</button>`:''}
           <button class="btn bsl bsm" onclick="updApptSt('${a.id}','No Show')" style="color:var(--amber)">No show</button>
           <button class="btn bsl bsm" onclick="updApptSt('${a.id}','Cancelled')" style="color:var(--red)">Cancel</button>
@@ -281,6 +291,10 @@ async function checkInAppt(aid){
   toast(`✅ ${a.first} ${a.last} checked in → added to queue`);
   if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,'Completed');shPut(CFG.TABS.a,`M${a.rowIdx}`,'Yes');}
   calcRepeat();
+  // Don't add to queue if already there (prevents duplicates)
+  const alreadyInQueue=S.patients.some(p=>p.mobile===a.mobile&&
+    (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room'));
+  if(alreadyInQueue){toast(`${a.first} is already in the queue`);return;}
   const isRepeat=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
   const vid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');const ts=nowTs();
   const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||''];

@@ -17,8 +17,8 @@ const CFG={
   SRCS:['Google Search','Walk-in','Friends & Family','Website','WhatsApp / Instagram','Other'],
 
   // ── Clinic identity ──────────────────────────────────────
-  NAME:'Dr. Zalak\'s Homeopathy Clinic',
-  DR_NAME:'Dr. Zalak',
+  NAME:'Dr. Hathi\'s Homeopathy Heals',
+  DR_NAME:'Dr. Hathi',
   PHONE:'9974706314',           // Doctor's WhatsApp for EOD report
   COUNTRY_CODE:'91',             // India
 

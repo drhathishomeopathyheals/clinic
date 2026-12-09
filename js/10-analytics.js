@@ -492,5 +492,5 @@ function showDrill(type,label){
   if(type==='new')filtered=pts.filter(p=>!p.isRepeat);
   if(type==='complaint')filtered=pts.filter(p=>p.complaint.toLowerCase().trim()===label.toLowerCase());
   if(type==='location')filtered=pts.filter(p=>p.location.trim()===label);
-  document.getElementById('drill-cnt').innerHTML=filtered.length?filtered.map(p=>queueCard(p,p.status)).join(''):`<div class="empty"><div class="empty-ic">🔍</div><p>No patients found</p></div>`;
+  document.getElementById('drill-cnt').innerHTML=filtered.length?filtered.map(p=>{const live=S.patients.find(x=>x.id===p.id)||p;return queueCard(live,live.status);}).join(''):`<div class="empty"><div class="empty-ic">🔍</div><p>No patients found</p></div>`;
 }

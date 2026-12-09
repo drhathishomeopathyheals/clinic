@@ -1,6 +1,11 @@
 // 05-STARTUP.JS
 
 async function loadAll(){
+  // Restore dismissed appointment reminders from localStorage
+  try{
+    const dismissed=JSON.parse(localStorage.getItem('dismissedAppts')||'[]');
+    dismissed.forEach(id=>S.closedApptReminders.add(id));
+  }catch(e){}
   if(S.demoMode)return;
   try{
     const[cr,ar,tr,ir]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i)]);
@@ -45,8 +50,12 @@ async function loadAll(){
       const today=todayStr();
       const inqPatIds=new Set(S.patients.map(p=>p.id));
       S.inquiries.forEach(i=>{
-        const iDate=i.ts?parseTs(i.ts).toISOString().split('T')[0]:'';
-        if(!inqPatIds.has(i.id)&&iDate===today){
+        // Include inquiry patients from today OR those still active (not converted)
+        const _d=i.ts?parseTs(i.ts):null;
+        const iDate=_d?(_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0')):'';
+        const isToday=iDate===today;
+        const isActive=i.status!=='Checked Out'&&i.status!=='Done';
+        if(!inqPatIds.has(i.id)&&(isToday||isActive)){
           S.patients.unshift({
             id:i.id,rowIdx:0,tab:CFG.TABS.i,ts:i.ts,
             first:i.first,last:i.last||'',mobile:i.mobile,
@@ -79,7 +88,7 @@ async function loadAll(){
           id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
           mobile:String(r[4]||''),complaint:r[5]||'',location:r[6]||'',
           amount:r[7]||'',type:'Medicine',ptype:'Medicine Collection',
-          status:'Done',rowIdx:0
+          tab:CFG.TABS.m,status:'Done',rowIdx:0
         }));
         S.patients.push(...medRows);
       }
