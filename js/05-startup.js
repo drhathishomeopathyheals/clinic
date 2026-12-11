@@ -2,6 +2,7 @@
 
 async function loadAll(){
   const _started=Date.now();
+  window.__failedTabs=new Set();
   // Restore dismissed appointment reminders from localStorage
   try{
     const dismissed=JSON.parse(localStorage.getItem('dismissedAppts')||'[]');
@@ -11,9 +12,11 @@ async function loadAll(){
   try{
     const[cr,ar,tr,ir]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i)]);
     // a save started/finished while we were reading -> this snapshot may be stale: discard it and retry shortly
-    if(window.__pendingWrites>0||window.__lastWriteAt>_started){setTimeout(()=>window.loadAll(),3000);return;}
+    if(window.__pendingWrites>0||window.__lastWriteAt>_started){setTimeout(()=>window.loadAll(),3000);return false;}
+    // some tab could not be read at all: keep what is on screen, never wipe it because of a network hiccup
+    if(window.__failedTabs.size)return false;
     
-    if(cr.length){
+    {   // cr: a successful read that returned nothing means the sheet is EMPTY, so the screen is cleared
       // Remember any patients added this session not yet in sheet
       const sessionPts=S.patients.filter(p=>p._session);
       S.patients=cr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
@@ -29,11 +32,11 @@ async function loadAll(){
       const sheetIds=new Set(S.patients.map(p=>p.id));
       const _cv=new Set(S.patients.filter(x=>x.ptype==='Inquiry Patient'||x.ptype==='Medicine Collection').map(x=>String(x.mobile)+'|'+x.ts));
       // never resurrect a cached inquiry/medicine record whose visit has already been converted into a Consultations row
-      sessionPts.forEach(p=>{if(!sheetIds.has(p.id)&&!(p.tab!==CFG.TABS.c&&_cv.has(String(p.mobile)+'|'+p.ts)))S.patients.unshift(p);});
+      // (unsaved-record preservation removed: the sheet is the single source of truth)
     }
     // visits already converted into a Consultations row (inquiry / medicine checked out) must not also appear as their original record
     const _conv=new Set(S.patients.filter(p=>p.tab===CFG.TABS.c&&(p.ptype==='Inquiry Patient'||p.ptype==='Medicine Collection'||p.type==='Medicine'||p.type==='Inquiry')).map(p=>String(p.mobile)+'|'+p.ts));   // includes a visit just converted in this session, so it never shows twice while the sheet catches up
-    if(ar.length){
+    {   // ar: a successful read that returned nothing means the sheet is EMPTY, so the screen is cleared
       const sessionAppts=S.appointments.filter(a=>a._session);
       S.appointments=ar.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
         id:r[0],rowIdx:j+1,bookedAt:_T(r[1]),first:_T(r[2]),last:_T(r[3]),
@@ -42,9 +45,9 @@ async function loadAll(){
         history:[],checkedIn:r[12]==='Yes',linkedVisit:_T(r[13]),source:_T(r[14])
       }));
       const sheetApptIds=new Set(S.appointments.map(a=>a.id));
-      sessionAppts.forEach(a=>{if(!sheetApptIds.has(a.id))S.appointments.unshift(a);});
+      // (unsaved-record preservation removed: the sheet is the single source of truth)
     }
-    if(ir.length){
+    {   // ir: a successful read that returned nothing means the sheet is EMPTY, so the screen is cleared
       const sessionInqs=(S.inquiries||[]).filter(i=>i._session);
       S.inquiries=ir.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
         rowIdx:j+1,id:_T(r[0]),ts:_T(r[1]),first:_T(r[2]),last:_T(r[3]),
@@ -52,7 +55,7 @@ async function loadAll(){
         notes:_T(r[9]),status:r[8]||'No',detail:_T(r[6])
       }));
       const sheetInqIds=new Set(S.inquiries.map(i=>i.id));
-      sessionInqs.forEach(i=>{if(!sheetInqIds.has(i.id))S.inquiries.unshift(i);});
+      // (unsaved-record preservation removed: the sheet is the single source of truth)
       // Merge today's inquiries into S.patients so they show in queue
       const today=todayStr();
       const inqPatIds=new Set(S.patients.map(p=>p.id));
@@ -75,7 +78,7 @@ async function loadAll(){
         }
       });
     }
-    if(tr.length){
+    {   // tr: a successful read that returned nothing means the sheet is EMPTY, so the screen is cleared
       const sessionTasks=S.tasks.filter(t=>t._session);
       S.tasks=tr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
         id:r[0],rowIdx:j+1,createdAt:_T(r[1]),due:normDate(r[2]),type:_T(r[3]),
@@ -129,12 +132,13 @@ async function loadAll(){
           payStatus:_T(r[10]),status:r[11]||'Done'
         }));
         const sheetFitIds=new Set(S.fitnessCerts.map(f=>f.id));
-        sessionFit.forEach(f=>{if(!sheetFitIds.has(f.id))S.fitnessCerts.unshift(f);});
+        // (unsaved-record preservation removed: the sheet is the single source of truth)
       }
     }catch(e){}
     if(window.__fmtRaw&&!window.__fmtWarned){window.__fmtWarned=true;console.warn('[format] The server returned dates/times as raw timestamps ('+window.__fmtRaw+' values); the app converted them. The Apps Script read action is not formatting Date cells.');}
     calcRepeat();renderAll();updateBadges();saveCache();
-  }catch(e){console.error('Load:',e);}
+    return true;
+  }catch(e){console.error('Load:',e);return false;}
 }
 
 function renderAll(){buildNavs();renderTab();}
@@ -180,13 +184,15 @@ function manualRefresh(){
   const btn=document.getElementById('refresh-btn');
   if(btn){btn.style.opacity='0.5';btn.style.pointerEvents='none';}
   toast('🔄 Refreshing…');
-  loadAll().then(()=>{
-    toast('✅ Data refreshed');
+  (async()=>{
+    let ok=false;
+    for(let i=0;i<5&&!ok;i++){                       // a refresh can be deferred while a save is in flight: try again instead of pretending
+      try{ok=await loadAll()===true}catch(e){ok=false}
+      if(!ok)await new Promise(r=>setTimeout(r,1500+i*600));
+    }
+    toast(ok?'✅ Data refreshed':'⚠️ Could not refresh — check your connection and try again');
     if(btn){btn.style.opacity='1';btn.style.pointerEvents='';}
-  }).catch(()=>{
-    toast('⚠️ Could not refresh — check connection');
-    if(btn){btn.style.opacity='1';btn.style.pointerEvents='';}
-  });
+  })();
 }
 
 function setupPAC(inputId, opts){

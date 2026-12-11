@@ -10,8 +10,11 @@ async function _fx(url,timeoutMs=20000){
     return await r.json();                       // an HTML error page throws here
   }finally{if(t)clearTimeout(t)}
 }
+window.__failedTabs=new Set();
 async function shRead(tab){
-  try{const d=await _fx(`${CFG.SCRIPT_URL}?action=read&tab=${encodeURIComponent(tab)}`);return d.values||[]}catch(e){return[]}
+  // [] means the sheet is genuinely empty; a read that FAILED is recorded in __failedTabs so callers can tell the two apart
+  try{const d=await _fx(`${CFG.SCRIPT_URL}?action=read&tab=${encodeURIComponent(tab)}`);if(d&&d.error)console.warn('[sheet] '+tab+': '+d.error);return d.values||[]}
+  catch(e){window.__failedTabs.add(tab);return[]}
 }
 async function _write(url){
   window.__pendingWrites++;window.__lastWriteAt=Date.now();

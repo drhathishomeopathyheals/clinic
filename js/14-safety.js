@@ -19,7 +19,7 @@
   // 3) Refreshes never overlap (timer + tab-visibility + manual used to stack up to 40+ requests)
   const la=window.loadAll;
   window.loadAll=async function(){
-    if(S._loading){S._loadQueued=true;return}
+    if(S._loading){S._loadQueued=true;return false}
     S._loading=true;
     try{return await la.apply(this,arguments)}
     finally{S._loading=false;if(S._loadQueued){S._loadQueued=false;setTimeout(()=>window.loadAll(),500)}}
