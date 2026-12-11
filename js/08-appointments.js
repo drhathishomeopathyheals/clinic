@@ -23,18 +23,13 @@ function renderCalendar(){
   </div>`;
   document.getElementById('cw').innerHTML=wh;
   // Slots — PLAIN TABLES, NO FANCY CSS
+  const live=S.appointments.filter(x=>x.date===S.calDate&&x.status!=='Cancelled'&&!x.checkedIn);
   function slotsHtml(slots,label){
     let h=`<div class="slot-section-hdr">${label}</div>`;
     slots.forEach(slot=>{
-      const a=S.appointments.find(x=>x.date===S.calDate&&x.slot===slot&&x.status!=='Cancelled'&&!x.checkedIn);
-      if(a){
-        const cls=a.status==='Confirmed'?'cf':'uc';
-        h+=`<div class="slot-item" onclick="showApptDetail('${a.id}')">
-          <div class="slot-t ${cls}">${CFG.SL[slot]||slot}</div>
-          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}</div><div class="slot-d">${a.reason||''}</div></div>
-          <span class="slot-pill ${cls}">${a.status}</span>
-        </div>`;
-      } else {
+      const list=live.filter(x=>x.slot===slot);                      // ALL appointments in this slot (it used to show only the first, hiding the rest)
+      list.forEach((a,i)=>{ h+=apptRow(a,i===0?(CFG.SL[slot]||slot):''); });
+      if(!list.some(a=>!isCourier(a))){                              // a courier dispatch does not occupy the slot
         h+=`<div class="slot-item" onclick="openBookM('','','','${S.calDate}','${slot}')">
           <div class="slot-t av" style="color:var(--blue);font-weight:600">${CFG.SL[slot]||slot}</div>
           <div class="slot-av" style="color:var(--blue);font-weight:500">+ Book</div>
@@ -44,31 +39,22 @@ function renderCalendar(){
     });
     return h;
   }
-  el.innerHTML=`<div style="background:#fff;padding:0 16px 16px">${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}</div>`;
+  function apptRow(a,tlabel){
+    const cls=a.status==='Confirmed'?'cf':'uc';
+    return `<div class="slot-item" onclick="showApptDetail('${a.id}')">
+          <div class="slot-t ${cls}">${tlabel}</div>
+          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}${isCourier(a)?' · 🚚 courier':''}</div><div class="slot-d">${a.reason||''}</div></div>
+          <span class="slot-pill ${cls}">${a.status}</span>
+        </div>`;
+  }
+  // anything on this day whose time is not in the two slot lists is shown too, so no appointment can ever be invisible
+  const _known=new Set([...CFG.MS,...CFG.ES]);
+  const _other=live.filter(x=>!_known.has(x.slot));
+  const otherHtml=_other.length?`<div class="slot-section-hdr">Other / time not set</div>`+_other.map(a=>apptRow(a,a.slot&&/^\d\d:\d\d$/.test(a.slot)?a.slot:'?')).join(''):'';
+  el.innerHTML=`<div style="background:#fff;padding:0 16px 16px">${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}${otherHtml}</div>`;
   updateDates();
 }
 
-  function slotsHtml(slots,label){
-    let h=`<div class="slot-section-hdr">${label}</div>`;
-    slots.forEach(slot=>{
-      const a=S.appointments.find(x=>x.date===S.calDate&&x.slot===slot&&x.status!=='Cancelled'&&!x.checkedIn);
-      if(a){
-        const cls=a.status==='Confirmed'?'cf':'uc';
-        h+=`<div class="slot-item" onclick="showApptDetail('${a.id}')">
-          <div class="slot-t ${cls}">${CFG.SL[slot]||slot}</div>
-          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}</div><div class="slot-d">${a.reason||''}</div></div>
-          <span class="slot-pill ${cls}">${a.status}</span>
-        </div>`;
-      } else {
-        h+=`<div class="slot-item" onclick="openBookM('','','','${S.calDate}','${slot}')">
-          <div class="slot-t av" style="color:var(--blue);font-weight:600">${CFG.SL[slot]||slot}</div>
-          <div class="slot-av" style="color:var(--blue);font-weight:500">+ Book</div>
-          <div style="color:var(--blue)">›</div>
-        </div>`;
-      }
-    });
-    return h;
-  }
 
 function selCalD(d){S.calDate=d;renderCalendar()}
 
@@ -181,7 +167,7 @@ async function confirmBook(){
   if(!date||!S.bkSlot){errEl.textContent='Please select date and time slot';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   if(mob&&mob.length!==10){errEl.textContent='Mobile must be 10 digits';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   if(date<todayStr()){errEl.textContent='Cannot book in the past';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
-  if(S.appointments.some(a=>a.date===date&&a.slot===S.bkSlot&&a.status!=='Cancelled'&&!a.checkedIn)){errEl.textContent='This slot is already booked';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  if(S.appointments.some(a=>a.date===date&&a.slot===S.bkSlot&&a.status!=='Cancelled'&&!isCourier(a)&&!a.checkedIn)){errEl.textContent='This slot is already booked';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   errEl.style.display='none';
   
   const aid=uid();const bookedAt=nowTs();
@@ -254,7 +240,7 @@ function showApptDetail(aid){
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           
           
-          ${isToday&&!a.checkedIn?`<button class="btn br bsm" onclick="checkInAppt('${a.id}')">Check in → queue</button>`:''}
+          ${isToday&&!a.checkedIn&&!isCourier(a)?`<button class="btn br bsm" onclick="checkInAppt('${a.id}')">Check in → queue</button>`:''}
           <button class="btn bsl bsm" onclick="updApptSt('${a.id}','No Show')" style="color:var(--amber)">No show</button>
           <button class="btn bsl bsm" onclick="updApptSt('${a.id}','Cancelled')" style="color:var(--red)">Cancel</button>
         </div>
@@ -289,6 +275,7 @@ async function updApptSt(aid,st){
 async function checkInAppt(aid){
   showSpinner();
   const a=S.appointments.find(x=>x.id===aid);if(!a)return;
+  if(isCourier(a)){toast('This is a courier dispatch, not a clinic visit');return;}
   if(a.checkedIn){toast('Already checked in');return;}
   if(a.status==='Cancelled'){toast('Cannot check in — appointment was cancelled');return;}
   const _prevSt=a.status;a.checkedIn=true;a.status='Completed';
@@ -305,7 +292,7 @@ async function checkInAppt(aid){
   if(alreadyInQueue){toast(`${a.first} is already in the queue`);return;}
   const isRepeat=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
   const vid=uid();const ts=nowTs();
-  const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||''];
+  const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||'',''];
   const _rc=await shAppend(CFG.TABS.c,row);
   if(!_rc||!_rc.success){a.checkedIn=false;a.status=_prevSt;if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,_prevSt);shPut(CFG.TABS.a,`M${a.rowIdx}`,'No');}renderAll();updateBadges();toast('⚠️ Check-in could not be saved — please try again');return;}
   S.patients.unshift({id:vid,rowIdx:_rc.rowIdx||0,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
@@ -339,7 +326,7 @@ function bkMobCheck(){
 }
 
 function renderBkSlots(date){
-  const sf=slot=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===slot&&a.status!=='Cancelled'&&!a.checkedIn);const isSel=slot===S.bkSlot;return`<button class="slot${taken?' booked':''}${isSel&&!taken?' on':''}" data-slot="${slot}" onclick="selBkSlot('${slot}')" ${taken?'disabled':''}>${CFG.SL[slot]||slot}</button>`};
+  const sf=slot=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===slot&&a.status!=='Cancelled'&&!isCourier(a)&&!a.checkedIn);const isSel=slot===S.bkSlot;return`<button class="slot${taken?' booked':''}${isSel&&!taken?' on':''}" data-slot="${slot}" onclick="selBkSlot('${slot}')" ${taken?'disabled':''}>${CFG.SL[slot]||slot}</button>`};
   document.getElementById('bk-m').innerHTML=CFG.MS.map(sf).join('');
   document.getElementById('bk-e').innerHTML=CFG.ES.map(sf).join('');
 }
@@ -384,7 +371,7 @@ function openRs(aid){
 }
 
 function renderRsSlots(date){
-  const sf=s=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===s&&a.status!=='Cancelled'&&!a.checkedIn&&a.id!==S.rsAid);return`<button class="slot${taken?' booked':''}${s===S.rsSlot?' on':''}" data-slot="${s}" onclick="selRsSlot('${s}')" ${taken?'disabled':''}>${CFG.SL[s]||s}</button>`};
+  const sf=s=>{const taken=S.appointments.some(a=>a.date===date&&a.slot===s&&a.status!=='Cancelled'&&!isCourier(a)&&!a.checkedIn&&a.id!==S.rsAid);return`<button class="slot${taken?' booked':''}${s===S.rsSlot?' on':''}" data-slot="${s}" onclick="selRsSlot('${s}')" ${taken?'disabled':''}>${CFG.SL[s]||s}</button>`};
   document.getElementById('rs-m').innerHTML=CFG.MS.map(sf).join('');
   document.getElementById('rs-e').innerHTML=CFG.ES.map(sf).join('');
 }
@@ -405,7 +392,7 @@ async function confirmRs(){
   const date=document.getElementById('rs-date').value;
   const errEl=document.getElementById('rs-err');
   if(!date||!S.rsSlot){errEl.textContent='Please select a date and slot';errEl.style.display='block';return;}
-  if(S.appointments.some(a=>a.date===date&&a.slot===S.rsSlot&&a.status!=='Cancelled'&&!a.checkedIn&&a.id!==S.rsAid)){errEl.textContent='This slot is taken';errEl.style.display='block';return;}
+  if(S.appointments.some(a=>a.date===date&&a.slot===S.rsSlot&&a.status!=='Cancelled'&&!isCourier(a)&&!a.checkedIn&&a.id!==S.rsAid)){errEl.textContent='This slot is taken';errEl.style.display='block';return;}
   const a=S.appointments.find(x=>x.id===S.rsAid);if(!a)return;
   const prev=`${fmtDateSh(a.date)} ${a.slot}`;a.date=date;a.slot=S.rsSlot;a.status='Booked';
   a.history.push({from:prev,to:`${fmtDateSh(date)} ${S.rsSlot}`,at:nowTs()});

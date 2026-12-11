@@ -201,3 +201,54 @@ let S={
   addType:'consultation',addSrc:'',bkSrc:'',
   period:'today',homeView:'today',pinActive:true,closedApptReminders:new Set(),_bookingInProgress:false,_saveInProgress:false,isFollowup:false
 };
+
+// ══ READ-SIDE NORMALISERS ═══════════════════════════════════════════════════════════════════════════════
+// Google Sheets turns "2026-12-12" into a Date and "11:00" into a 1899-12-30 time. Depending on how the Apps Script
+// serialises them, the app may receive:  "2026-12-12T00:00:00"  |  "2026-12-11T18:30:00.000Z"  |  "1899-12-30T05:38:50.000Z"  | "11:00".
+// Every consumer expects plain "YYYY-MM-DD" and "HH:MM", so values are converted HERE, once, at the boundary.
+function _pad2(n){return String(n).padStart(2,'0')}
+function _tzYmd(d){return new Intl.DateTimeFormat('en-CA',{timeZone:CFG.TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
+function normDate(v){
+  if(v===null||v===undefined||v==='')return '';
+  const s=String(v).trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/);
+  if(m){
+    if(m[6]){const d=new Date(s);if(!isNaN(d)){window.__fmtRaw=(window.__fmtRaw||0)+1;return _tzYmd(d);}}   // absolute instant -> the calendar day it is IN THE CLINIC
+    return m[1]+'-'+m[2]+'-'+m[3];                                                                          // local datetime string: already the clinic's day
+  }
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return m[3]+'-'+_pad2(m[1])+'-'+_pad2(m[2]);        // M/D/YYYY
+  const d=parseTs(s);if(d&&d.getTime()>0)return d.getFullYear()+'-'+_pad2(d.getMonth()+1)+'-'+_pad2(d.getDate());
+  return s;
+}
+function normTime(v){
+  if(v===null||v===undefined||v==='')return '';
+  const s=String(v).trim();
+  let m=s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AaPp][Mm]))?$/);
+  if(m){let h=parseInt(m[1]);if(m[3]){const pm=/p/i.test(m[3]);if(pm&&h<12)h+=12;if(!pm&&h===12)h=0}return _pad2(h)+':'+m[2]}
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/);
+  if(m){
+    if(m[6]){
+      const d=new Date(s);
+      if(!isNaN(d)){
+        window.__fmtRaw=(window.__fmtRaw||0)+1;
+        let ms=d.getTime();
+        if(d.getUTCFullYear()<1901)ms+=19270000;                      // Sheets time-of-day = 1899-12-30 in the sheet's zone: Asia/Kolkata was +05:21:10 then
+        else ms+=(()=>{try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:CFG.TZ,timeZoneName:'longOffset'}).formatToParts(d).find(x=>x.type==='timeZoneName').value;const k=p.match(/([+-])(\d{2}):(\d{2})/);return k?(k[1]==='-'?-1:1)*(+k[2]*60+ +k[3])*60000:19800000}catch(e){return 19800000}})();
+        const t=new Date(ms+30000);                                   // +30 s: round to the nearest minute
+        return _pad2(t.getUTCHours())+':'+_pad2(t.getUTCMinutes());
+      }
+    }
+    return m[4]+':'+m[5];
+  }
+  return s;
+}
+// A courier dispatch is stored as an appointment (so it shows on the calendar) but it is NOT a clinic visit:
+// it must not block a consultation slot, appear as "arriving", or offer "Check in".
+function isCourier(a){return !!a&&(a.type==='Courier'||/^Medicine courier/i.test(a.reason||''))}
+
+// A tab's header row is recognised by its first cell, whatever the sheet owner called it (ID, VisitID, AppointmentID, TaskID) - the app used to match one exact name per tab, so a differently named header leaked in as a record
+function _isHdr(v){return /^(id|visitid|appointmentid|taskid)$/i.test(String(v==null?'':v).trim())}
+
+// Text fields come back from the sheet in whatever type Sheets chose (a pincode or "30" becomes a number, "TRUE" a boolean, "1/2" a date). Coerce to text ONCE at the boundary so no screen can crash on .split/.toLowerCase/.replace.
+function _T(v){return(v===null||v===undefined||v===false)?'':String(v)}

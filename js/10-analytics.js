@@ -14,7 +14,6 @@ function renderAnalyticsGate(){
           <div style="font-size:var(--fs-lg);font-weight:700">Patient Directory</div>
           <div style="font-size:var(--fs-sm);color:var(--texts)" id="pt-dir-count">—</div>
         </div>
-        <button class="btn bo bsm" onclick="syncPatientsTab()">↑ Sync to sheet</button>
       </div>
       <input class="fi" id="pt-dir-search" placeholder="Search name, mobile, complaint…" oninput="renderPatientDirectory()" style="margin-bottom:12px" autocomplete="off">
       <div id="pt-dir-cnt"></div>

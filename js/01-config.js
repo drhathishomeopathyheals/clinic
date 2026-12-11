@@ -22,6 +22,7 @@ const CFG={
   // ── Clinic identity ──────────────────────────────────────
   NAME:'Dr. Hathi\'s Homeopathy Heals',
   DR_NAME:'Dr. Hathi',
+  TZ:'Asia/Kolkata',   // the clinic's timezone: used to read dates/times the server returns as absolute timestamps
   PHONE:'9974706314',           // Doctor's WhatsApp for EOD report
   COUNTRY_CODE:'91',             // India
 

@@ -330,7 +330,7 @@ function briefingCallBackLater(type,id){
   if(type==='task'){
     const t=S.tasks.find(x=>x.id===id);if(!t)return;
     t.due=todayStr(1);t.retryCount=(t.retryCount||0)+1;
-    if(t.rowIdx)shPut(CFG.TABS.t,'F'+t.rowIdx,t.due); // async fire-and-forget
+    if(t.rowIdx)shPut(CFG.TABS.t,'C'+t.rowIdx,t.due); // async fire-and-forget
     haptic();
     toast(`⏰ ${t.name} — moved to tomorrow's calls (retry #${t.retryCount})`);
   } else {
@@ -455,7 +455,7 @@ async function inquiryFollowUp(tid,days){
   t.carriedOver=false;
   renderBriefing();updateBadges();
   toast(`↩ Follow-up set for ${fmtDateSh(t.due)}`);
-  if(t.rowIdx){shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));}
+  if(t.rowIdx){shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));}
 }
 
 function showApptCallOutcome(aid){
@@ -635,7 +635,7 @@ function setCallOutcome(tid,outcome){
     if(closeBtn)closeBtn.disabled=true;
     // Keep open, bump due by 1 day
     t.due=todayStr(1);t.carriedOver=false;
-    if(t.rowIdx)shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);
+    if(t.rowIdx)shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);
     toast('Reminder moved to tomorrow');
 
   } else if(outcome==='noanswer'){
@@ -915,7 +915,7 @@ function outcomeNoAnswer(type, id, notReachable=false){
     if(t.rowIdx){
       shPut(CFG.TABS.t,'H'+t.rowIdx,'No Answer');
       shPut(CFG.TABS.t,'L'+t.rowIdx,String(t.retryCount));
-      shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);
+      shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);
     }
   }
   haptic(); toast(`📵 ${label} logged — appears in tomorrow's calls`);
@@ -950,7 +950,7 @@ function closeTaskAction(id, reopen=false){
       const sel=card.querySelector('.reopen-sel');
       const days=sel?parseInt(sel.value):7;
       t.due=todayStr(days); t.status='Pending'; t.type='Follow-up call';
-      if(t.rowIdx){shPut(CFG.TABS.t,'F'+t.rowIdx,t.due);shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');}
+      if(t.rowIdx){shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');}
       haptic(); toast(`↩ Reopened — follow-up in ${days} days`);
       card.remove();
     }

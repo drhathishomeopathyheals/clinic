@@ -16,13 +16,13 @@ async function loadAll(){
     if(cr.length){
       // Remember any patients added this session not yet in sheet
       const sessionPts=S.patients.filter(p=>p._session);
-      S.patients=cr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='VisitID').map(({r,j})=>({
-        id:r[0],rowIdx:j+1,tab:CFG.TABS.c,ts:r[1]||'',
-        first:r[2]||'',last:r[3]||'',mobile:String(r[4]||''),location:r[5]||'',
-        ptype:r[6]||'New Patient',complaint:r[7]||'',notes:r[8]||'',
-        status:(r[9]||'Waiting').trim(),doctorNote:r[10]||'',amount:r[11]||'',
-        followup:r[12]||'',isAppt:r[14]==='Yes',apptTime:(()=>{const v=String(r[15]||'');const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:r[17]||'',
-        source:r[16]||'',time:fmtTime(r[1]),type:'Consultation',
+      S.patients=cr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
+        id:r[0],rowIdx:j+1,tab:CFG.TABS.c,ts:_T(r[1]),
+        first:_T(r[2]),last:_T(r[3]),mobile:String(r[4]||''),location:_T(r[5]),
+        ptype:r[6]||'New Patient',complaint:_T(r[7]),notes:_T(r[8]),
+        status:(r[9]||'Waiting').trim(),doctorNote:_T(r[10]),amount:r[11]||'',
+        followup:r[12]||'',isAppt:r[14]==='Yes',apptTime:(()=>{const v=normTime(r[15]);const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:normDate(r[17]),
+        source:_T(r[16]),time:fmtTime(r[1]),type:'Consultation',
         paymentCollected:(r[9]||'').trim()==='Checked Out'||(r[9]||'').trim()==='Done'&&!!(r[11]&&r[11]!='')
       }));
       // Re-add session patients whose row hasn't appeared in sheet yet
@@ -32,24 +32,24 @@ async function loadAll(){
       sessionPts.forEach(p=>{if(!sheetIds.has(p.id)&&!(p.tab!==CFG.TABS.c&&_cv.has(String(p.mobile)+'|'+p.ts)))S.patients.unshift(p);});
     }
     // visits already converted into a Consultations row (inquiry / medicine checked out) must not also appear as their original record
-    const _conv=new Set(S.patients.filter(p=>p.ptype==='Inquiry Patient'||p.ptype==='Medicine Collection').map(p=>String(p.mobile)+'|'+p.ts));
+    const _conv=new Set(S.patients.filter(p=>p.tab===CFG.TABS.c&&(p.ptype==='Inquiry Patient'||p.ptype==='Medicine Collection'||p.type==='Medicine'||p.type==='Inquiry')).map(p=>String(p.mobile)+'|'+p.ts));   // includes a visit just converted in this session, so it never shows twice while the sheet catches up
     if(ar.length){
       const sessionAppts=S.appointments.filter(a=>a._session);
-      S.appointments=ar.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='AppointmentID').map(({r,j})=>({
-        id:r[0],rowIdx:j+1,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
-        mobile:String(r[4]||''),location:r[5]||'',date:(r[6]||'').substring(0,10),slot:(r[7]||'').substring(0,5),
-        reason:r[8]||'',bookedBy:r[9]||'',status:r[10]||'Booked',
-        history:[],checkedIn:r[12]==='Yes',linkedVisit:r[13]||'',source:r[14]||''
+      S.appointments=ar.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
+        id:r[0],rowIdx:j+1,bookedAt:_T(r[1]),first:_T(r[2]),last:_T(r[3]),
+        mobile:String(r[4]||''),location:_T(r[5]),date:normDate(r[6]),slot:normTime(r[7]),
+        reason:_T(r[8]),bookedBy:_T(r[9]),status:r[10]||'Booked',
+        history:[],checkedIn:r[12]==='Yes',linkedVisit:_T(r[13]),source:_T(r[14])
       }));
       const sheetApptIds=new Set(S.appointments.map(a=>a.id));
       sessionAppts.forEach(a=>{if(!sheetApptIds.has(a.id))S.appointments.unshift(a);});
     }
     if(ir.length){
       const sessionInqs=(S.inquiries||[]).filter(i=>i._session);
-      S.inquiries=ir.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='ID'&&r[0]!=='VisitID').map(({r,j})=>({
-        rowIdx:j+1,id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
-        mobile:String(r[4]||''),location:r[5]||'',query:r[6]||'',
-        notes:r[9]||'',status:r[8]||'No',detail:r[6]||''
+      S.inquiries=ir.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
+        rowIdx:j+1,id:_T(r[0]),ts:_T(r[1]),first:_T(r[2]),last:_T(r[3]),
+        mobile:String(r[4]||''),location:_T(r[5]),query:_T(r[6]),
+        notes:_T(r[9]),status:r[8]||'No',detail:_T(r[6])
       }));
       const sheetInqIds=new Set(S.inquiries.map(i=>i.id));
       sessionInqs.forEach(i=>{if(!sheetInqIds.has(i.id))S.inquiries.unshift(i);});
@@ -77,12 +77,12 @@ async function loadAll(){
     }
     if(tr.length){
       const sessionTasks=S.tasks.filter(t=>t._session);
-      S.tasks=tr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='TaskID').map(({r,j})=>({
-        id:r[0],rowIdx:j+1,createdAt:r[1]||'',due:r[2]||'',type:r[3]||'',
-        name:r[4]||'',mobile:r[5]||'',detail:r[6]||'',status:r[7]||'Pending',
-        linkedAppt:r[9]||'',linkedVisit:r[10]||'',retryCount:parseInt(r[11])||0,
-        actionHistory:r[12]||'',resolvedAt:r[13]||'',
-        carriedOver:r[14]==='Yes',daysOverdue:parseInt(r[15])||0,calledAt:r[16]||''
+      S.tasks=tr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
+        id:r[0],rowIdx:j+1,createdAt:_T(r[1]),due:normDate(r[2]),type:_T(r[3]),
+        name:_T(r[4]),mobile:String(r[5]||''),detail:_T(r[6]),status:r[7]||'Pending',
+        linkedAppt:_T(r[9]),linkedVisit:_T(r[10]),retryCount:parseInt(r[11])||0,
+        actionHistory:_T(r[12]),resolvedAt:_T(r[13]),
+        carriedOver:r[14]==='Yes',daysOverdue:parseInt(r[15])||0,calledAt:_T(r[16])
       }));
       const today=todayStr();
       S.tasks.forEach(t=>{if(t.status==='Pending'&&t.due&&t.due<today&&t.type!=='Appointment confirmation'){t.daysOverdue=Math.floor((new Date(today)-new Date(t.due))/86400000);t.carriedOver=true;}});
@@ -92,9 +92,9 @@ async function loadAll(){
       const mr=await shRead(CFG.TABS.m);
       if(mr.length>1){
         // Add to S.patients as medicine type entries for history tracking
-        const medRows=mr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='VisitID'&&r[6]!=='Courier').map(({r,j})=>({
-          id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
-          mobile:String(r[4]||''),complaint:r[5]||'',location:r[6]||'',
+        const medRows=mr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])&&r[6]!=='Courier').map(({r,j})=>({
+          id:_T(r[0]),ts:_T(r[1]),first:_T(r[2]),last:_T(r[3]),
+          mobile:String(r[4]||''),complaint:_T(r[5]),location:_T(r[6]),
           amount:r[7]||'',type:'Medicine',ptype:'Medicine Collection',
           tab:CFG.TABS.m,status:'Done',rowIdx:j+1
         }));
@@ -108,7 +108,7 @@ async function loadAll(){
         // Merge DOB and location data from Patients tab into S.patients
         const mobMap={};
         pr.filter(r=>r[0]&&r[0]!=='Mobile').forEach(r=>{
-          mobMap[r[0]]={dob:r[7]||'',location:r[3]||''};
+          mobMap[r[0]]={dob:normDate(r[7]),location:_T(r[3])};
         });
         S.patients.forEach(p=>{
           if(mobMap[p.mobile]){
@@ -123,15 +123,16 @@ async function loadAll(){
       const fr=await shRead(CFG.TABS.fc);
       if(fr.length){
         const sessionFit=(S.fitnessCerts||[]).filter(f=>f._session);
-      S.fitnessCerts=fr.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
-          id:r[0],ts:r[1]||'',first:r[2]||'',last:r[3]||'',age:r[4]||'',sex:r[5]||'',
-          mobile:r[6]||'',aadhar:r[7]||'',cert:r[8]||'',amount:r[9]||'',
-          payStatus:r[10]||'',status:r[11]||'Done'
+      S.fitnessCerts=fr.filter(r=>r[0]&&!_isHdr(r[0])).map(r=>({
+          id:r[0],ts:_T(r[1]),first:_T(r[2]),last:_T(r[3]),age:r[4]||'',sex:_T(r[5]),
+          mobile:String(r[6]||''),aadhar:_T(r[7]),cert:_T(r[8]),amount:r[9]||'',
+          payStatus:_T(r[10]),status:r[11]||'Done'
         }));
         const sheetFitIds=new Set(S.fitnessCerts.map(f=>f.id));
         sessionFit.forEach(f=>{if(!sheetFitIds.has(f.id))S.fitnessCerts.unshift(f);});
       }
     }catch(e){}
+    if(window.__fmtRaw&&!window.__fmtWarned){window.__fmtWarned=true;console.warn('[format] The server returned dates/times as raw timestamps ('+window.__fmtRaw+' values); the app converted them. The Apps Script read action is not formatting Date cells.');}
     calcRepeat();renderAll();updateBadges();saveCache();
   }catch(e){console.error('Load:',e);}
 }

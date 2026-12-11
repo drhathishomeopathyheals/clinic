@@ -221,7 +221,7 @@ async function confirmCourier(){
   const bookedAt=nowTs();
 
   // 1) the dispatch appointment — checked: if it cannot be saved, NOTHING is recorded and the form stays open
-  const row=[aid,bookedAt,first,last,mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','No','',S.addSrc];
+  const row=[aid,bookedAt,first,last,mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','','No','',S.addSrc];   // 15 columns, same layout as a normal booking (a missing ConfirmationHistory cell used to shift CheckedIn/LinkedVisit/Source one column left)
   const _ar=await shAppend(CFG.TABS.a,row);
   if(!_ar||!_ar.success){hideSpinner();showAErr('⚠️ Could not save the courier booking — check your connection and tap again',null);return;}
   S.appointments.push({id:aid,rowIdx:_ar.rowIdx||0,bookedAt,first,last,mobile:mob,location:addr,date:dispatchDate,slot:'11:00',
@@ -250,7 +250,7 @@ async function confirmCourier(){
 
 function openEditM(pid){
   const p=S.patients.find(x=>x.id===pid);if(!p)return;
-  _uid=pid;
+  _uid=pid;S.editPid=pid;   // saveEdit() reads S.editPid, which was never set, so Save silently did nothing
   document.getElementById('edit-title').textContent=`Edit — ${p.first} ${p.last}`;
   document.getElementById('edit-first').value=p.first||'';
   document.getElementById('edit-last').value=p.last||'';
@@ -272,7 +272,7 @@ async function saveEdit(){
   if(!first.trim()||!last.trim()){showEeErr('First and last name cannot be empty','ep-first');return;}
   if(mob&&mob.length!==10){showEeErr('Mobile must be exactly 10 digits','ep-mob');return;}
   p.first=first;p.last=last;p.mobile=mob;p.location=loc;
-  if(p.rowIdx)await shPutRow(p.tab,p.rowIdx,{C:first,D:last,E:mob,F:loc});
+  if(p.rowIdx){const cm={C:first,D:last,E:mob};if(p.tab!==CFG.TABS.m)cm.F=loc;await shPutRow(p.tab,p.rowIdx,cm);}   // in MedicineCollection column F is MedicineDetails, not Location
   calcRepeat();haptic();
   toast(`✅ ${p.first} ${p.last} updated`);
   closeM('edit-mov');
