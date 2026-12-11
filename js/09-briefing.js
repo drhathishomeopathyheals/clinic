@@ -28,7 +28,7 @@ function renderBriefing(){
     t.status==='Pending'&&t.type==='Doctor Review'
   );
   const todayAppts=S.appointments.filter(a=>
-    a.date===today&&a.status!=='Cancelled'&&a.status!=='Completed'&&
+    a.date===today&&a.status!=='Cancelled'&&a.status!=='Completed'&&a.status!=='Confirmed'&&
     !S.closedApptReminders.has(a.id)&&!a.checkedIn
   );
 
@@ -874,7 +874,7 @@ function outcomeNotVisiting(type, id){
   }
   // Create a Doctor Review task
   const reviewTask={
-    id:uid(), rowIdx:999, createdAt:nowTs(), due:todayStr(0),
+    id:uid(), rowIdx:0, createdAt:nowTs(), due:todayStr(0),
     type:'Doctor Review', name, mobile,
     detail:'Patient said not visiting anymore · '+detail,
     status:'Pending', retryCount:0, carriedOver:false, daysOverdue:0
@@ -882,7 +882,7 @@ function outcomeNotVisiting(type, id){
   reviewTask._session=true;S.tasks.push(reviewTask);
   const row=[reviewTask.id,reviewTask.createdAt,reviewTask.due,'Doctor Review',
     name,mobile,reviewTask.detail,'Pending','','','',0,'','','No',0,''];
-  shAppend(CFG.TABS.t, row);
+  shAppend(CFG.TABS.t, row).then(r=>{if(r&&r.rowIdx)reviewTask.rowIdx=r.rowIdx;});
   haptic(); toast('⚠️ Logged — Doctor review task created for '+name);
   const card=document.getElementById('btc-'+id); if(card)card.remove();
   updateBadges(); renderBriefing();
@@ -898,14 +898,14 @@ function outcomeNoAnswer(type, id, notReachable=false){
       S.closedApptReminders.add(id);
       // Create a no-answer task for tomorrow
       const task={
-        id:uid(), rowIdx:999, createdAt:nowTs(), due:todayStr(1),
+        id:uid(), rowIdx:0, createdAt:nowTs(), due:todayStr(1),
         type:'Confirmation call', name:a.first+' '+a.last, mobile:a.mobile,
         detail:(notReachable?'Not reachable':'No answer')+' · '+fmtDateSh(a.date)+' '+a.slot,
         status:'No Answer', linkedAppt:id,
         retryCount:1, carriedOver:false, daysOverdue:0
       };
       S.tasks.push(task);
-      shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,'No Answer','','','',1,'','','No',0,'']);
+      shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,'No Answer','',task.linkedAppt,'',1,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)task.rowIdx=r.rowIdx;});
     }
   } else {
     const t=S.tasks.find(x=>x.id===id);

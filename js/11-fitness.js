@@ -64,7 +64,7 @@ function submitFitness(){
   document.getElementById('fit-pay-step').style.display='block';
 }
 
-function submitFitnessWillComeAgain(){
+async function submitFitnessWillComeAgain(){
   const first=document.getElementById('fit-first').value.trim();
   const last=document.getElementById('fit-last').value.trim();
   const mobile=document.getElementById('fit-mobile').value.trim();
@@ -77,6 +77,7 @@ function submitFitnessWillComeAgain(){
   if(!first||!last){errEl.textContent='⚠️ Name required to log callback';errEl.style.display='block';return;}
   if(!mobile||mobile.length!==10){errEl.textContent='⚠️ Valid mobile required for follow-up';errEl.style.display='block';return;}
   errEl.style.display='none';
+  showSpinner();
 
   // Save to Fitness tab as Pending
   const row=[
@@ -92,7 +93,8 @@ function submitFitnessWillComeAgain(){
     '',
     'Pending handover'
   ];
-  shAppend(CFG.TABS.fc, row);
+  const _fr=await shAppend(CFG.TABS.fc, row);
+  if(!_fr||!_fr.success){errEl.textContent='⚠️ Could not save — check your connection and tap again';errEl.style.display='block';return;}
 
   // Create follow-up task
   const taskRow=[
@@ -105,14 +107,15 @@ function submitFitnessWillComeAgain(){
     'Certificate: '+certFinal+' — will come again, needs handover',
     'Pending','','','',0,'','','No',0,''
   ];
-  shAppend(CFG.TABS.t, taskRow);
-  // Add to local tasks so it appears in Briefing immediately
-  S.tasks.push({
-    id:taskRow[0],rowIdx:999,createdAt:taskRow[1],due:todayStr(0),
+  // Add to local tasks so it appears in Briefing immediately (row number comes back from the server)
+  const _ft={
+    _session:true,id:taskRow[0],rowIdx:0,createdAt:taskRow[1],due:todayStr(0),
     type:'Fitness Certificate',name:first+' '+last,mobile,
     detail:'Certificate: '+certFinal+' — will come again, needs handover',
     status:'Pending',retryCount:0,carriedOver:false,daysOverdue:0
-  });
+  };
+  S.tasks.push(_ft);
+  shAppend(CFG.TABS.t, taskRow).then(r=>{if(r&&r.rowIdx)_ft.rowIdx=r.rowIdx;});
 
   haptic();
   const mv2=document.getElementById('mov-fitness');if(mv2)mv2.classList.remove('on');
@@ -121,8 +124,9 @@ function submitFitnessWillComeAgain(){
   renderHome();
 }
 
-function confirmFitnessPayment(mode){
+async function confirmFitnessPayment(mode){
   if(!_fitPending)return;
+  showSpinner();
   const d=_fitPending;
   const payStatus=mode==='yes'?'Collected':'Not needed';
   const row=[
@@ -137,7 +141,8 @@ function confirmFitnessPayment(mode){
     payStatus,              // Payment status
     'Done'                  // Status
   ];
-  shAppend(CFG.TABS.fc, row);
+  const _cr=await shAppend(CFG.TABS.fc, row);
+  if(!_cr||!_cr.success){toast('⚠️ Certificate NOT saved — check your connection and tap again',4500);return;}   // keep the form open (_fitPending stays) so nothing is lost
   if(!S.fitnessCerts) S.fitnessCerts=[];
   S.fitnessCerts.unshift({_session:true,id:row[0],ts:d.ts,first:d.first,last:d.last,age:d.age,sex:d.sex,mobile:d.mobile,aadhar:d.aadhar||'',cert:d.cert,amount:d.amount||'',payStatus,status:'Done'});
   haptic();
@@ -209,42 +214,36 @@ async function confirmCourier(){
   if(!first){showAErr('Please enter patient name','a-first');return;}
   if(!addr){showAErr('Please enter courier address','med-courier-addr');return;}
 
-  // Book as appointment type=MedicineCollection with courier note
+  showSpinner();
+  const last=(document.getElementById('a-last')?.value||'').trim();
   const aid=uid();
   const reason=`Medicine courier: ${med||'prescription'}`;
-  const notes=`Courier to: ${addr}`;
-  
-  // Create appointment for dispatch date
-  S.appointments.push({
-    id:aid,rowIdx:S.appointments.length+2,
-    bookedAt:nowTs(),first,last:(document.getElementById('a-last')?.value||'').trim(),
-    mobile:mob,location:addr,
-    date:dispatchDate,slot:'11:00',
-    reason,bookedBy:'Clinic',status:'Booked',
-    history:[],checkedIn:false,source:'Medicine',
-    type:'Courier'
-  });
-  
-  // Create briefing reminder task for dispatch day
+  const bookedAt=nowTs();
+
+  // 1) the dispatch appointment — checked: if it cannot be saved, NOTHING is recorded and the form stays open
+  const row=[aid,bookedAt,first,last,mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','No','',S.addSrc];
+  const _ar=await shAppend(CFG.TABS.a,row);
+  if(!_ar||!_ar.success){hideSpinner();showAErr('⚠️ Could not save the courier booking — check your connection and tap again',null);return;}
+  S.appointments.push({id:aid,rowIdx:_ar.rowIdx||0,bookedAt,first,last,mobile:mob,location:addr,date:dispatchDate,slot:'11:00',
+    reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:'Medicine',type:'Courier'});
+
+  // 2) the medicine ledger — every courier dispatch is recorded in MedicineCollection (CollectedBy = Courier).
+  //    Ledger rows are not clinic visits: loadAll() skips CollectedBy=Courier, so analytics are unaffected.
+  const _lr=await shAppend(CFG.TABS.m,[aid,bookedAt,first,last,mob,med||'prescription','Courier','',`Courier to: ${addr} · dispatch ${dispatchDate}`]);
+
+  // 3) reminder task for dispatch day
   const task={
-    id:uid(),createdAt:nowTs(),due:todayStr(0),
-    type:'Confirmation call',
-    name:first+((document.getElementById('a-last')?.value||'').trim()?' '+(document.getElementById('a-last')?.value||'').trim():''),
-    mobile:mob,
+    _session:true,id:uid(),rowIdx:0,createdAt:nowTs(),due:todayStr(0),
+    type:'Confirmation call',name:(first+(last?' '+last:'')).trim(),mobile:mob,
     detail:`Courier dispatch on ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr}`,
-    status:'Pending',linkedAppt:aid,linkedVisit:'',
-    retryCount:0,actionHistory:'',resolvedAt:'',
+    status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',
     carriedOver:false,daysOverdue:0,calledAt:''
   };
   S.tasks.push(task);
-
-  // Write to sheet
-  const row=[aid,nowTs(),first,(document.getElementById('a-last')?.value||'').trim(),mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','No','',S.addSrc];
-  shAppend(CFG.TABS.a,row);
-  shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
+  shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)task.rowIdx=r.rowIdx;});
 
   haptic();
-  toast(`✅ Courier booked — ${first} · dispatch ${fmtDateSh(dispatchDate)}`);
+  toast((_lr&&_lr.success)?`✅ Courier booked — ${first} · dispatch ${fmtDateSh(dispatchDate)}`:`⚠️ Courier booked, but the medicine-ledger entry was NOT saved — tell the admin`,4200);
   goBack();
   setTimeout(()=>renderAll(),100);
 }

@@ -75,9 +75,11 @@ function chkRpt(){
 
 function loadCache(){
   try{
+    const prevV=localStorage.getItem('zalak_ver');localStorage.setItem('zalak_ver',CACHE_VER);
+    if(prevV&&prevV!==CACHE_VER)S._newVersion=true;                      // first load after a release
     const c=JSON.parse(localStorage.getItem('zalak_cache')||'null');
     if(!c)return false;
-    if(c.v!==CACHE_VER){localStorage.removeItem('zalak_cache');return false;} // stale version
+    if(c.v!==CACHE_VER){localStorage.removeItem('zalak_cache');S._newVersion=true;return false;}   // also covers the first upgrade from a build that never wrote zalak_ver   // different release: never reuse old cached data
     const ageMin=Math.round((Date.now()-c.ts)/60000);
     S.patients=c.patients||[];S.appointments=c.appointments||[];S.tasks=c.tasks||[];
     calcRepeat();renderAll();updateBadges();
@@ -87,7 +89,9 @@ function loadCache(){
 }
 
 function saveCache(){
-  try{localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:S.patients,appointments:S.appointments,tasks:S.tasks,ts:Date.now()}));}catch(e){}
+  // the cache holds ONLY what the sheet has confirmed: records still flagged _session (not yet in the sheet) are never cached, so an unsaved booking can never come back as a ghost
+  try{const keep=arr=>(arr||[]).filter(x=>!x._session);
+    localStorage.setItem('zalak_cache',JSON.stringify({v:CACHE_VER,patients:keep(S.patients),appointments:keep(S.appointments),tasks:keep(S.tasks),ts:Date.now()}));}catch(e){}
 }
 
 function parseTs(ts){

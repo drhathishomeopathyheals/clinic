@@ -108,6 +108,10 @@ function showAddForm(type,prefillMob='',isFollowup=false){
   const addScr=document.getElementById('scr-add');
   if(addScr){const sc=addScr.querySelector('.cnt');if(sc)setTimeout(()=>sc.scrollTop=0,10);}
   S.addType=type;S.addSrc='';S._manualTypeChoice=false;
+    {const _sb=document.getElementById('add-submit'),_bb=document.getElementById('add-book-btn');   // medicine Courier/Appointment modes used to leave these disabled for the NEXT form
+     if(!window.__addLbl)window.__addLbl={s:_sb&&_sb.textContent,b:_bb&&_bb.textContent};
+     if(_sb){_sb.disabled=false;_sb.style.opacity='1';_sb.textContent=window.__addLbl.s;}
+     if(_bb){_bb.disabled=false;_bb.style.opacity='1';_bb.textContent=window.__addLbl.b;}}
   // Reset all form fields on every open
   ['a-first','a-last','a-mob','a-loc','a-cc','a-q','a-med','a-notes'].forEach(id=>{
     const el=document.getElementById(id);
@@ -400,7 +404,7 @@ async function submitAdd(){
   calcRepeat();
   const isRepeat=mob?S.patients.some(p=>p.mobile===mob):false;
   const ptype=isRepeat?'Repeat Patient':'New Patient';
-  const vid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');
+  const vid=uid();
   const ts=nowTs();
   const tab={consultation:CFG.TABS.c,inquiry:CFG.TABS.i,medicine:CFG.TABS.m}[type]||CFG.TABS.c;
   const visitType=S.isFollowup?'Followup':'Consultation';
@@ -420,10 +424,10 @@ async function submitAdd(){
 
   const result=await shAppend(tab,row);
   document.getElementById('a-sav').style.display='none';
-  if(result?.success) pauseRefresh(30000); // pause auto-reload for 30s after write
+  if(!result||!result.success){hideSpinner();showAErr('⚠️ Could not save to the sheet — check your connection and tap again',null);return;}
 
   if(type==='inquiry'){
-    S.patients.unshift({id:vid,rowIdx:S.patients.length+2,tab:CFG.TABS.i,ts,first,last:last||'',
+    S.patients.unshift({id:vid,rowIdx:(result&&result.rowIdx)||0,tab:CFG.TABS.i,ts,first,last:last||'',
       mobile:mob,location:loc,ptype:'Inquiry',complaint,notes,status:'Waiting',
       doctorNote:'',amount:'',followup:'',_session:true,isAppt:false,apptTime:'',
       source:S.addSrc,time:timeNow(),type:'Inquiry',paymentCollected:false,dob:''});
@@ -435,7 +439,7 @@ async function submitAdd(){
   if(type==='medicine'){
     // Add medicine to queue
     S.patients.unshift({
-      id:vid,rowIdx:S.patients.length+2,tab,ts,first,last:last||'',
+      id:vid,rowIdx:(result&&result.rowIdx)||0,tab,ts,first,last:last||'',
       mobile:mob,location:loc,ptype:ptype,complaint,notes,
       status:'Waiting',doctorNote:'',amount:'',followup:'',
       _session:true,isAppt:false,apptTime:'',source:S.addSrc,
@@ -447,7 +451,7 @@ async function submitAdd(){
 
   if(type==='consultation'){
     S.patients.unshift({
-      id:vid,rowIdx:S.patients.length+2,tab,ts,first,last,
+      id:vid,rowIdx:(result&&result.rowIdx)||0,tab,ts,first,last,
       mobile:mob,location:loc,ptype,complaint,notes,
       status:'Waiting',doctorNote:'',amount:'',followup:'',
       _session:true,
@@ -559,7 +563,7 @@ async function submitAddLogOnly(){
     if(e){e.textContent='Please enter a name';e.style.display='block';}
     return;
   }
-  const vid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');
+  const vid=uid();
   const ts=nowTs();
   const row=[vid,ts,first,document.getElementById('a-last').value.trim(),mob,
     document.getElementById('a-loc').value.trim(),complaint,'','No',

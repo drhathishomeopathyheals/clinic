@@ -166,7 +166,7 @@ function sendReviewLink(cardId, mobile, name, complaint, amount){
   // Record in S.tasks as Sent
   const taskId = 'GR-'+Date.now();
   const task = {
-    id: taskId, rowIdx: 999,
+    id: taskId, rowIdx: 0,
     createdAt: nowTs(), due: todayStr(0),
     type: 'Google Review',
     name: name, mobile: mobile,
@@ -181,7 +181,7 @@ function sendReviewLink(cardId, mobile, name, complaint, amount){
   // Write to sheet
   const row = [taskId, task.createdAt, task.due, 'Google Review',
     name, mobile, task.detail, 'Sent','','','',0,'','','No',0, task.sentAt];
-  shAppend(CFG.TABS.t, row);
+  shAppend(CFG.TABS.t, row).then(r=>{if(r&&r.rowIdx)task.rowIdx=r.rowIdx;});
   haptic();
   toast('⭐ Review link sent to '+name);
   // Remove nudge and close card after short delay
@@ -194,6 +194,7 @@ function sendReviewLink(cardId, mobile, name, complaint, amount){
 
 function filterPeriod(pts,p){if(p==='yesterday'){const _yd=yesterdayStr().split('-');const yd=new Date(parseInt(_yd[0]),parseInt(_yd[1])-1,parseInt(_yd[2]));const _yd2=yesterdayStr().split('-');const yd2=new Date(parseInt(_yd2[0]),parseInt(_yd2[1])-1,parseInt(_yd2[2]));yd2.setDate(yd2.getDate()+1);return pts.filter(x=>{try{const d=parseTs(x.ts);return d>=yd&&d<yd2}catch(e){return false}});}const _td=todayStr().split('-');const _todayCut=new Date(parseInt(_td[0]),parseInt(_td[1])-1,parseInt(_td[2]));const cuts={today:_todayCut,week:new Date(Date.now()-7*864e5),month:new Date(Date.now()-30*864e5),'3m':new Date(Date.now()-90*864e5),year:new Date(Date.now()-365*864e5),all:new Date(0)};const cut=cuts[p]||new Date(0);return pts.filter(x=>{try{return parseTs(x.ts)>=cut}catch(e){return p==='all'}})}
 
+let _spinWatch=null;
 function showSpinner(){
   let sp=document.getElementById('app-spinner');
   if(!sp){
@@ -204,8 +205,15 @@ function showSpinner(){
     document.body.appendChild(sp);
   }
   sp.style.display='flex';
+  // WATCHDOG: whatever happens, the overlay can never stay on for more than 25 s
+  clearTimeout(_spinWatch);
+  _spinWatch=setTimeout(()=>{
+    hideSpinner();S._bookingInProgress=false;S._saveInProgress=false;
+    try{toast('⚠️ That took too long — check your connection and try again',4500)}catch(e){}
+  },25000);
 }
 function hideSpinner(){
   const sp=document.getElementById('app-spinner');
   if(sp)sp.style.display='none';
+  clearTimeout(_spinWatch);_spinWatch=null;
 }

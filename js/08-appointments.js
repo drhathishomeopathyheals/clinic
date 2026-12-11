@@ -184,10 +184,11 @@ async function confirmBook(){
   if(S.appointments.some(a=>a.date===date&&a.slot===S.bkSlot&&a.status!=='Cancelled'&&!a.checkedIn)){errEl.textContent='This slot is already booked';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   errEl.style.display='none';
   
-  const aid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');const bookedAt=nowTs();
+  const aid=uid();const bookedAt=nowTs();
   const row=[aid,bookedAt,first,last,mob,loc,date,S.bkSlot,reason,'Clinic','Booked','','No','',S.bkSrc];
-  await shAppend(CFG.TABS.a,row);
-  S.appointments.push({id:aid,rowIdx:S.appointments.length+2,bookedAt,first,last,mobile:mob,location:loc,date,slot:S.bkSlot,reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:S.bkSrc});
+  const _r1=await shAppend(CFG.TABS.a,row);
+  if(!_r1||!_r1.success){errEl.textContent='⚠️ Could not save the booking — check your connection and tap Confirm again';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  S.appointments.push({id:aid,rowIdx:_r1.rowIdx||0,bookedAt,first,last,mobile:mob,location:loc,date,slot:S.bkSlot,reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:S.bkSrc});
   const task={id:uid(),createdAt:bookedAt,due:todayStr(0),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
   S.tasks.push(task);
   const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
@@ -266,6 +267,9 @@ async function updApptSt(aid,st){
   showSpinner();
   const a=S.appointments.find(x=>x.id===aid);if(!a){hideSpinner();return;}
   const prev=a.status;a.status=st;
+  if(st==='Confirmed'){   // confirming an appointment closes its confirmation-call task (in memory AND in the sheet)
+    S.tasks.filter(t=>t.linkedAppt===aid&&t.type==='Confirmation call'&&t.status!=='Done').forEach(t=>{t.status='Done';t.resolvedAt=nowTs();if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);}});
+  }
   if(!a.history)a.history=[];
   a.history.push({from:prev,to:st,at:nowTs()});
   if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,st);}
@@ -287,7 +291,7 @@ async function checkInAppt(aid){
   const a=S.appointments.find(x=>x.id===aid);if(!a)return;
   if(a.checkedIn){toast('Already checked in');return;}
   if(a.status==='Cancelled'){toast('Cannot check in — appointment was cancelled');return;}
-  a.checkedIn=true;a.status='Completed';
+  const _prevSt=a.status;a.checkedIn=true;a.status='Completed';
   haptic();
   // Optimistic — update UI immediately
   renderAll();updateBadges();
@@ -300,10 +304,11 @@ async function checkInAppt(aid){
     (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room'));
   if(alreadyInQueue){toast(`${a.first} is already in the queue`);return;}
   const isRepeat=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
-  const vid=nowTs().replace(/[^a-zA-Z0-9]/g,'-');const ts=nowTs();
+  const vid=uid();const ts=nowTs();
   const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||''];
-  await shAppend(CFG.TABS.c,row);
-  S.patients.unshift({id:vid,rowIdx:S.patients.length+2,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
+  const _rc=await shAppend(CFG.TABS.c,row);
+  if(!_rc||!_rc.success){a.checkedIn=false;a.status=_prevSt;if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,_prevSt);shPut(CFG.TABS.a,`M${a.rowIdx}`,'No');}renderAll();updateBadges();toast('⚠️ Check-in could not be saved — please try again');return;}
+  S.patients.unshift({id:vid,rowIdx:_rc.rowIdx||0,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
   syncPatientRow({mobile:a.mobile,first:a.first,last:a.last,location:a.location||'',complaint:a.reason||'',ts,dob:''});
   calcRepeat();renderAll();updateBadges();
   if(S.stack.length)goBack();

@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#C0392B">
   <title>Dr. Hathi's Homeopathy Heals</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=20261211-0603">
 </head>
 
 <body>
@@ -304,6 +304,9 @@
   </div>
 </div>
 
+<!-- TOAST (was lost in the multi-file split: every toast() was a silent no-op) -->
+<div class="toast" id="toast"></div>
+
 <!-- FAB -->
 <button class="fab" id="fab" onclick="openBookM()" aria-label="Quick book"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></button>
 
@@ -364,19 +367,20 @@
     </div>
   </div>
 </div>
-<script src="js/01-config.js"></script>
-<script src="js/02-state.js"></script>
-<script src="js/03-api.js"></script>
-<script src="js/04-helpers.js"></script>
-<script src="js/05-startup.js"></script>
-<script src="js/06-home.js"></script>
-<script src="js/07-queue.js"></script>
-<script src="js/08-appointments.js"></script>
-<script src="js/09-briefing.js"></script>
-<script src="js/10-analytics.js"></script>
-<script src="js/11-fitness.js"></script>
-<script src="js/12-search.js"></script>
-<script src="js/13-voice.js"></script>
+<script src="js/01-config.js?v=20261211-0603"></script>
+<script src="js/02-state.js?v=20261211-0603"></script>
+<script src="js/03-api.js?v=20261211-0603"></script>
+<script src="js/04-helpers.js?v=20261211-0603"></script>
+<script src="js/05-startup.js?v=20261211-0603"></script>
+<script src="js/06-home.js?v=20261211-0603"></script>
+<script src="js/07-queue.js?v=20261211-0603"></script>
+<script src="js/08-appointments.js?v=20261211-0603"></script>
+<script src="js/09-briefing.js?v=20261211-0603"></script>
+<script src="js/10-analytics.js?v=20261211-0603"></script>
+<script src="js/11-fitness.js?v=20261211-0603"></script>
+<script src="js/12-search.js?v=20261211-0603"></script>
+<script src="js/13-voice.js?v=20261211-0603"></script>
+<script src="js/14-safety.js?v=20261211-0603"></script>
 <script>
 // ── Bootstrap ────────────────────────────────────────────────
 checkDesktop();
@@ -385,6 +389,7 @@ gotoTab('home');
 showSkeleton('home-cnt'); showSkeleton('queue-cnt');
 // Load cache first (instant), then live data
 const hadCache = loadCache();
+if(S._newVersion)setTimeout(()=>toast('✅ App updated to the latest version',3500),800);
 // Show skeleton while loading if no cache
 if(!hadCache){
   const hc=document.getElementById('home-cnt');

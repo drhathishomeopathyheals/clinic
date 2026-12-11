@@ -1,6 +1,7 @@
 // 05-STARTUP.JS
 
 async function loadAll(){
+  const _started=Date.now();
   // Restore dismissed appointment reminders from localStorage
   try{
     const dismissed=JSON.parse(localStorage.getItem('dismissedAppts')||'[]');
@@ -9,12 +10,14 @@ async function loadAll(){
   if(S.demoMode)return;
   try{
     const[cr,ar,tr,ir]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i)]);
+    // a save started/finished while we were reading -> this snapshot may be stale: discard it and retry shortly
+    if(window.__pendingWrites>0||window.__lastWriteAt>_started){setTimeout(()=>window.loadAll(),3000);return;}
     
     if(cr.length){
       // Remember any patients added this session not yet in sheet
       const sessionPts=S.patients.filter(p=>p._session);
-      S.patients=cr.filter(r=>r[0]&&r[0]!=='VisitID').map((r,i)=>({
-        id:r[0],rowIdx:i+2,tab:CFG.TABS.c,ts:r[1]||'',
+      S.patients=cr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='VisitID').map(({r,j})=>({
+        id:r[0],rowIdx:j+1,tab:CFG.TABS.c,ts:r[1]||'',
         first:r[2]||'',last:r[3]||'',mobile:String(r[4]||''),location:r[5]||'',
         ptype:r[6]||'New Patient',complaint:r[7]||'',notes:r[8]||'',
         status:(r[9]||'Waiting').trim(),doctorNote:r[10]||'',amount:r[11]||'',
@@ -24,12 +27,16 @@ async function loadAll(){
       }));
       // Re-add session patients whose row hasn't appeared in sheet yet
       const sheetIds=new Set(S.patients.map(p=>p.id));
-      sessionPts.forEach(p=>{if(!sheetIds.has(p.id))S.patients.unshift(p);});
+      const _cv=new Set(S.patients.filter(x=>x.ptype==='Inquiry Patient'||x.ptype==='Medicine Collection').map(x=>String(x.mobile)+'|'+x.ts));
+      // never resurrect a cached inquiry/medicine record whose visit has already been converted into a Consultations row
+      sessionPts.forEach(p=>{if(!sheetIds.has(p.id)&&!(p.tab!==CFG.TABS.c&&_cv.has(String(p.mobile)+'|'+p.ts)))S.patients.unshift(p);});
     }
+    // visits already converted into a Consultations row (inquiry / medicine checked out) must not also appear as their original record
+    const _conv=new Set(S.patients.filter(p=>p.ptype==='Inquiry Patient'||p.ptype==='Medicine Collection').map(p=>String(p.mobile)+'|'+p.ts));
     if(ar.length){
       const sessionAppts=S.appointments.filter(a=>a._session);
-      S.appointments=ar.filter(r=>r[0]&&r[0]!=='AppointmentID').map((r,i)=>({
-        id:r[0],rowIdx:i+2,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
+      S.appointments=ar.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='AppointmentID').map(({r,j})=>({
+        id:r[0],rowIdx:j+1,bookedAt:r[1]||'',first:r[2]||'',last:r[3]||'',
         mobile:String(r[4]||''),location:r[5]||'',date:(r[6]||'').substring(0,10),slot:(r[7]||'').substring(0,5),
         reason:r[8]||'',bookedBy:r[9]||'',status:r[10]||'Booked',
         history:[],checkedIn:r[12]==='Yes',linkedVisit:r[13]||'',source:r[14]||''
@@ -39,8 +46,8 @@ async function loadAll(){
     }
     if(ir.length){
       const sessionInqs=(S.inquiries||[]).filter(i=>i._session);
-      S.inquiries=ir.filter(r=>r[0]&&r[0]!=='ID').map(r=>({
-        id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
+      S.inquiries=ir.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='ID'&&r[0]!=='VisitID').map(({r,j})=>({
+        rowIdx:j+1,id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
         mobile:String(r[4]||''),location:r[5]||'',query:r[6]||'',
         notes:r[9]||'',status:r[8]||'No',detail:r[6]||''
       }));
@@ -54,10 +61,11 @@ async function loadAll(){
         const _d=i.ts?parseTs(i.ts):null;
         const iDate=_d?(_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0')):'';
         const isToday=iDate===today;
-        const isActive=i.status!=='Checked Out'&&i.status!=='Done';
-        if(!inqPatIds.has(i.id)&&(isToday||isActive)){
+        const isActive=i.status!=='Checked Out'&&i.status!=='Done'&&String(i.status).toLowerCase()!=='yes'&&!_conv.has(String(i.mobile)+'|'+i.ts);
+        const _isConv=String(i.status).toLowerCase()==='yes'||i.status==='Checked Out'||i.status==='Done'||_conv.has(String(i.mobile)+'|'+i.ts);
+        if(!inqPatIds.has(i.id)&&!_isConv&&(isToday||isActive)){
           S.patients.unshift({
-            id:i.id,rowIdx:0,tab:CFG.TABS.i,ts:i.ts,
+            id:i.id,rowIdx:i.rowIdx||0,tab:CFG.TABS.i,ts:i.ts,
             first:i.first,last:i.last||'',mobile:i.mobile,
             location:i.location||'',ptype:'Inquiry',complaint:i.query||'',
             notes:i.notes||'',status:'Waiting',doctorNote:'',amount:'',
@@ -69,8 +77,8 @@ async function loadAll(){
     }
     if(tr.length){
       const sessionTasks=S.tasks.filter(t=>t._session);
-      S.tasks=tr.filter(r=>r[0]&&r[0]!=='TaskID').map((r,i)=>({
-        id:r[0],rowIdx:i+2,createdAt:r[1]||'',due:r[2]||'',type:r[3]||'',
+      S.tasks=tr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='TaskID').map(({r,j})=>({
+        id:r[0],rowIdx:j+1,createdAt:r[1]||'',due:r[2]||'',type:r[3]||'',
         name:r[4]||'',mobile:r[5]||'',detail:r[6]||'',status:r[7]||'Pending',
         linkedAppt:r[9]||'',linkedVisit:r[10]||'',retryCount:parseInt(r[11])||0,
         actionHistory:r[12]||'',resolvedAt:r[13]||'',
@@ -84,13 +92,13 @@ async function loadAll(){
       const mr=await shRead(CFG.TABS.m);
       if(mr.length>1){
         // Add to S.patients as medicine type entries for history tracking
-        const medRows=mr.filter(r=>r[0]&&r[0]!=='VisitID').map(r=>({
+        const medRows=mr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&r[0]!=='VisitID'&&r[6]!=='Courier').map(({r,j})=>({
           id:r[0]||'',ts:r[1]||'',first:r[2]||'',last:r[3]||'',
           mobile:String(r[4]||''),complaint:r[5]||'',location:r[6]||'',
           amount:r[7]||'',type:'Medicine',ptype:'Medicine Collection',
-          tab:CFG.TABS.m,status:'Done',rowIdx:0
+          tab:CFG.TABS.m,status:'Done',rowIdx:j+1
         }));
-        S.patients.push(...medRows);
+        S.patients.push(...medRows.filter(m=>!_conv.has(String(m.mobile)+'|'+m.ts)));
       }
     }catch(e){}
     // Load patients master tab if available
@@ -147,8 +155,7 @@ function updateBadges(){
     if(!(p.status==='Waiting'||p.status==='Call In'||p.status==='In Room'))return false;
     try{const d=parseTs(p.ts||'');const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`===today;}catch(e){return false;}
   }).length;
-  const qEl=document.getElementById('nb-q');
-  if(qEl){qEl.style.display=qCount>0?'flex':'none';qEl.textContent=qCount;}
+  document.querySelectorAll('[id^="nb-q"]').forEach(qEl=>{qEl.style.display=qCount>0?'flex':'none';qEl.textContent=qCount;});   // every nav copy, not just the first with this id
 
   // Briefing badge: overdue tasks + unclosed visits + payments pending
   const tasks=S.tasks.filter(t=>
@@ -162,8 +169,7 @@ function updateBadges(){
     try{const d=parseTs(p.ts||'');const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`===today;}catch(e){return false;}
   }).length;
   const brCount=tasks+unclosed+payments;
-  const brEl=document.getElementById('nb-br');
-  if(brEl){brEl.style.display=brCount>0?'flex':'none';brEl.textContent=brCount;}
+  document.querySelectorAll('[id^="nb-br"]').forEach(brEl=>{brEl.style.display=brCount>0?'flex':'none';brEl.textContent=brCount;});
 }
 
 function pauseRefresh(){} // no-op — using smart merge instead

@@ -129,7 +129,11 @@ async function saveUpdate(){
   toast(toastMsg);
 
   // ── Background sheet save ──
-  if(p.rowIdx)shPutRow(p.tab,p.rowIdx,{J:'Checked Out',K:note,L:amt,M:p.followup});
+  if(p.rowIdx){   // each tab has its own schema: never write consultation columns into Inquiries / MedicineCollection
+    if(p.tab===CFG.TABS.c)shPutRow(p.tab,p.rowIdx,{J:'Checked Out',K:note,L:amt,M:p.followup});
+    else if(p.tab===CFG.TABS.m)shPutRow(p.tab,p.rowIdx,{H:amt});
+    else if(p.tab===CFG.TABS.i)shPutRow(p.tab,p.rowIdx,{I:'yes'});
+  }
 
   // ── Upsert Patients master tab ──
   syncPatientRow(p);
@@ -141,9 +145,9 @@ async function saveUpdate(){
       p.type==='Inquiry'?'Inquiry Patient':'Medicine Collection',
       p.complaint||'','','Checked Out',note,amt,p.followup||'',
       '','','',p.source||'',p.dob||''];
-    shAppend(CFG.TABS.c,crow);
-    // Update patient record to point to Consultations tab
-    p.tab=CFG.TABS.c;
+    shAppend(CFG.TABS.c,crow).then(r=>{if(r&&r.rowIdx)p.rowIdx=r.rowIdx;});
+    // the visit now lives in Consultations: the in-memory record BECOMES that row (same id), so a refresh never shows it twice
+    p.id=cid;p.rowIdx=0;p.tab=CFG.TABS.c;
   }
 
   // ── Create follow-up task ──
@@ -177,7 +181,7 @@ function updateSt(pid,ns){
   const msgs={'Call In':`📢 ${p.first} called in`,'In Room':`🚪 ${p.first} now in room`,'Checked Out':`✅ ${p.first} checked out`,'Done':`✓ ${p.first} done`};
   if(msgs[ns])toast(msgs[ns]);
   haptic();
-  if(p.rowIdx)shPut(p.tab,`J${p.rowIdx}`,ns);
+  if(p.rowIdx&&p.tab===CFG.TABS.c)shPut(p.tab,`J${p.rowIdx}`,ns);   // column J is Status ONLY in Consultations (it is Notes in Inquiries)
 }
 
 function lastVisitMap(patients){
