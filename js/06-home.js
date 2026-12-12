@@ -107,7 +107,7 @@ function showAddForm(type,prefillMob='',isFollowup=false){
   if(type==='followup'){isFollowup=true;type='consultation';}
   const addScr=document.getElementById('scr-add');
   if(addScr){const sc=addScr.querySelector('.cnt');if(sc)setTimeout(()=>sc.scrollTop=0,10);}
-  S.addType=type;S.addSrc='';S._manualTypeChoice=false;
+  S.addType=type;S.addSrc='';S._manualTypeChoice=false;S._addVid=null;S._addKey=null;
     {const _sb=document.getElementById('add-submit'),_bb=document.getElementById('add-book-btn');   // medicine Courier/Appointment modes used to leave these disabled for the NEXT form
      if(!window.__addLbl)window.__addLbl={s:_sb&&_sb.textContent,b:_bb&&_bb.textContent};
      if(_sb){_sb.disabled=false;_sb.style.opacity='1';_sb.textContent=window.__addLbl.s;}
@@ -404,7 +404,10 @@ async function submitAdd(){
   calcRepeat();
   const isRepeat=mob?S.patients.some(p=>p.mobile===mob):false;
   const ptype=isRepeat?'Repeat Patient':'New Patient';
-  const vid=uid();
+  // the SAME form keeps the SAME id, so a retry after a lost reply cannot create a second patient
+  const _addK=[type,first,mob,(document.getElementById('a-last')?.value||'').trim()].join('|');
+  if(S._addKey!==_addK){S._addKey=_addK;S._addVid=uid();}
+  const vid=S._addVid;
   const ts=nowTs();
   const tab={consultation:CFG.TABS.c,inquiry:CFG.TABS.i,medicine:CFG.TABS.m}[type]||CFG.TABS.c;
   const visitType=S.isFollowup?'Followup':'Consultation';
@@ -425,6 +428,7 @@ async function submitAdd(){
   const result=await shAppend(tab,row);
   document.getElementById('a-sav').style.display='none';
   if(!result||!result.success){hideSpinner();showAErr('⚠️ Could not save to the sheet — check your connection and tap again',null);return;}
+  S._addVid=null;S._addKey=null;
 
   if(type==='inquiry'){
     S.patients.unshift({id:vid,rowIdx:(result&&result.rowIdx)||0,tab:CFG.TABS.i,ts,first,last:last||'',
@@ -531,6 +535,10 @@ function submitAddAsBooking(){
   const loc=document.getElementById('a-loc')?.value.trim()||'';
   const complaint=(document.getElementById('a-cc')?.value.trim()||document.getElementById('a-q')?.value.trim()||'');
   const dob=document.getElementById('a-dob')?.value||'';
+  // Medicine form: the "Ongoing Treatment / Medicine" box (a-med) was never read, so Reason came out blank
+  const med=(document.getElementById('a-med')?.value||'').trim();
+  const isMed=S.addType==='medicine';
+  const reasonText=isMed?('Medicine collection'+(med?': '+med:'')):complaint;
   goBack();
   toast('📅 Opening booking form for '+first+'…');
   openApptBooking(todayStr(1),'');
@@ -541,7 +549,7 @@ function submitAddAsBooking(){
       // After fillBookPatient, also fill reason if it came from inquiry form
       setTimeout(()=>{
         const br=document.getElementById('bk-reason');
-        if(br&&!br.value&&complaint)br.value=complaint;
+        if(br&&reasonText&&(isMed||!br.value))br.value=reasonText;
       },100);
     }
     // Always fill form fields — works for both new and returning patients
@@ -549,7 +557,7 @@ function submitAddAsBooking(){
     const bl=document.getElementById('bk-last');if(bl&&!bl.value)bl.value=last;
     const bm=document.getElementById('bk-mob');if(bm&&!bm.value)bm.value=mob;
     const bc=document.getElementById('bk-loc');if(bc&&!bc.value)bc.value=loc;
-    const br=document.getElementById('bk-reason');if(br&&!br.value)br.value=complaint;
+    const br=document.getElementById('bk-reason');if(br&&reasonText&&(isMed||!br.value))br.value=reasonText;
   },120);
 }
 
@@ -563,12 +571,15 @@ async function submitAddLogOnly(){
     if(e){e.textContent='Please enter a name';e.style.display='block';}
     return;
   }
-  const vid=uid();
+  const _lgK=['log',first,mob].join('|');if(S._lgKey!==_lgK){S._lgKey=_lgK;S._lgVid=uid();}
+  const vid=S._lgVid;
   const ts=nowTs();
   const row=[vid,ts,first,document.getElementById('a-last').value.trim(),mob,
     document.getElementById('a-loc').value.trim(),complaint,'','No',
     document.getElementById('a-notes').value.trim(),''];
-  await shAppend(CFG.TABS.i,row);
+  const _lr=await shAppend(CFG.TABS.i,row);
+  if(!_lr||!_lr.success){const e2=document.getElementById('a-err');if(e2){e2.textContent='⚠️ Could not save — check your connection and tap again';e2.style.display='block';}return;}
+  S._lgVid=null;S._lgKey=null;
   // Push to local state immediately
   if(!S.inquiries) S.inquiries=[];
   S.inquiries.unshift({

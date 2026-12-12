@@ -60,6 +60,7 @@ function selCalD(d){S.calDate=d;renderCalendar()}
 
 
 function openApptBooking(date, slot, prefillMob=''){
+  S._bkAid=null;S._bkKey=null;   // a new booking form is a new booking
   // Open booking form pre-filled with date+slot
   // Smart: if mobile entered and found → ask followup/medicine vs new consultation
   S.bkSlot=slot||'';
@@ -170,10 +171,12 @@ async function confirmBook(){
   if(S.appointments.some(a=>a.date===date&&a.slot===S.bkSlot&&a.status!=='Cancelled'&&!isCourier(a)&&!a.checkedIn)){errEl.textContent='This slot is already booked';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   errEl.style.display='none';
   
-  const aid=uid();const bookedAt=nowTs();
+  const _bkK=[first,last,mob,date,S.bkSlot].join('|');if(S._bkKey!==_bkK){S._bkKey=_bkK;S._bkAid=uid();}   // same form = same id, so a retry cannot double-book
+  const aid=S._bkAid;const bookedAt=nowTs();
   const row=[aid,bookedAt,first,last,mob,loc,date,S.bkSlot,reason,'Clinic','Booked','','No','',S.bkSrc];
   const _r1=await shAppend(CFG.TABS.a,row);
   if(!_r1||!_r1.success){errEl.textContent='⚠️ Could not save the booking — check your connection and tap Confirm again';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
+  S._bkAid=null;S._bkKey=null;
   S.appointments.push({id:aid,rowIdx:_r1.rowIdx||0,bookedAt,first,last,mobile:mob,location:loc,date,slot:S.bkSlot,reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:S.bkSrc});
   const task={id:uid(),createdAt:bookedAt,due:todayStr(0),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
   S.tasks.push(task);
@@ -249,7 +252,7 @@ function showApptDetail(aid){
     ${a.mobile?`<button class="btn bbl bfl" onclick="showP360ByMob('${a.mobile}')">View full patient history</button>`:''}`;
 }
 
-async function updApptSt(aid,st){
+async function updApptSt(aid,st,opt){      // opt.stay = true: do NOT jump to the appointment screen (used by Briefing outcomes)
   showSpinner();
   const a=S.appointments.find(x=>x.id===aid);if(!a){hideSpinner();return;}
   const prev=a.status;a.status=st;
@@ -269,7 +272,7 @@ async function updApptSt(aid,st){
   hideSpinner();
   toast(msgs[st]||`Status updated to ${st}`);
   renderAll();updateBadges();
-  showApptDetail(aid);
+  if(!(opt&&opt.stay))showApptDetail(aid);
 }
 
 async function checkInAppt(aid){
@@ -291,7 +294,7 @@ async function checkInAppt(aid){
     (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room'));
   if(alreadyInQueue){toast(`${a.first} is already in the queue`);return;}
   const isRepeat=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
-  const vid=uid();const ts=nowTs();
+  const vid=a._vid||(a._vid=uid());const ts=nowTs();
   const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||'',''];
   const _rc=await shAppend(CFG.TABS.c,row);
   if(!_rc||!_rc.success){a.checkedIn=false;a.status=_prevSt;if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,_prevSt);shPut(CFG.TABS.a,`M${a.rowIdx}`,'No');}renderAll();updateBadges();toast('⚠️ Check-in could not be saved — please try again');return;}

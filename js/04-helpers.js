@@ -194,26 +194,28 @@ function sendReviewLink(cardId, mobile, name, complaint, amount){
 
 function filterPeriod(pts,p){if(p==='yesterday'){const _yd=yesterdayStr().split('-');const yd=new Date(parseInt(_yd[0]),parseInt(_yd[1])-1,parseInt(_yd[2]));const _yd2=yesterdayStr().split('-');const yd2=new Date(parseInt(_yd2[0]),parseInt(_yd2[1])-1,parseInt(_yd2[2]));yd2.setDate(yd2.getDate()+1);return pts.filter(x=>{try{const d=parseTs(x.ts);return d>=yd&&d<yd2}catch(e){return false}});}const _td=todayStr().split('-');const _todayCut=new Date(parseInt(_td[0]),parseInt(_td[1])-1,parseInt(_td[2]));const cuts={today:_todayCut,week:new Date(Date.now()-7*864e5),month:new Date(Date.now()-30*864e5),'3m':new Date(Date.now()-90*864e5),year:new Date(Date.now()-365*864e5),all:new Date(0)};const cut=cuts[p]||new Date(0);return pts.filter(x=>{try{return parseTs(x.ts)>=cut}catch(e){return p==='all'}})}
 
-let _spinWatch=null;
+let _spinWatch=null,_spinMsg=null;
 function showSpinner(){
   let sp=document.getElementById('app-spinner');
   if(!sp){
     sp=document.createElement('div');
     sp.id='app-spinner';
     sp.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;z-index:9999';
-    sp.innerHTML='<div style="width:48px;height:48px;border:4px solid #fff;border-top-color:var(--red);border-radius:50%;animation:spin 0.7s linear infinite"></div>';
+    sp.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;gap:16px"><div style="width:48px;height:48px;border:4px solid #fff;border-top-color:var(--red);border-radius:50%;animation:spin 0.7s linear infinite"></div><div id="spin-msg" style="color:#fff;font-size:15px;font-weight:600;text-align:center;padding:0 28px;text-shadow:0 1px 4px rgba(0,0,0,.6)"></div></div>';
     document.body.appendChild(sp);
   }
   sp.style.display='flex';
-  // WATCHDOG: whatever happens, the overlay can never stay on for more than 25 s
+  const _sm=document.getElementById('spin-msg');if(_sm)_sm.textContent='';
+  clearTimeout(_spinMsg);_spinMsg=setTimeout(()=>{const m=document.getElementById('spin-msg');if(m)m.textContent='Still saving… please wait and do not tap again'},4000);
+  // WATCHDOG: the overlay can never stay on for more than 50 s (a save may wait up to 20 s and then check the sheet for up to 20 s more)
   clearTimeout(_spinWatch);
   _spinWatch=setTimeout(()=>{
     hideSpinner();S._bookingInProgress=false;S._saveInProgress=false;
     try{toast('⚠️ That took too long — check your connection and try again',4500)}catch(e){}
-  },25000);
+  },50000);
 }
 function hideSpinner(){
   const sp=document.getElementById('app-spinner');
   if(sp)sp.style.display='none';
-  clearTimeout(_spinWatch);_spinWatch=null;
+  clearTimeout(_spinWatch);_spinWatch=null;clearTimeout(_spinMsg);
 }

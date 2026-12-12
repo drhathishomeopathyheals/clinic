@@ -468,11 +468,11 @@ function showApptCallOutcome(aid){
   oc.className='call-outcome';
   oc.innerHTML=`
     <div class="call-outcome-title">Call outcome</div>
-    <button class="co-btn" onclick="updApptSt('${aid}','Confirmed');this.closest('.call-outcome').remove()">✓ Confirmed — will come</button>
+    <button class="co-btn" onclick="updApptSt('${aid}','Confirmed',{stay:true});this.closest('.call-outcome').remove()">✓ Confirmed — will come</button>
     <button class="co-btn" onclick="openRs('${aid}');this.closest('.call-outcome').remove()">↩ Wants to reschedule</button>
     <button class="co-btn" onclick="this.closest('.call-outcome').remove()">⏰ Call back later</button>
-    <button class="co-btn" onclick="updApptSt('${aid}','No Show');this.closest('.call-outcome').remove()">📵 No answer / No show</button>
-    <button class="co-btn" onclick="updApptSt('${aid}','Cancelled');this.closest('.call-outcome').remove()">✕ Cancel appointment</button>`;
+    <button class="co-btn" onclick="updApptSt('${aid}','No Show',{stay:true});this.closest('.call-outcome').remove()">📵 No answer / No show</button>
+    <button class="co-btn" onclick="updApptSt('${aid}','Cancelled',{stay:true});this.closest('.call-outcome').remove()">✕ Cancel appointment</button>`;
   card.appendChild(oc);
 }
 
@@ -492,7 +492,7 @@ function apptTaskCard(a,when){
   <div class="tc-acts">
     ${a.mobile?`<a href="tel:${a.mobile}" class="btn br bxs" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px" onclick="showCallOutcome('appt','${a.id}')">${ph} Call</a>`:''}
     ${waMsg?`<a href="${waMsg}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.306A9.943 9.943 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg></a>`:''}
-    ${a.status!=='Confirmed'?`<button class="btn bgr bxs" onclick="updApptSt('${a.id}','Confirmed')">✓ Confirmed</button>`:''}
+    ${a.status!=='Confirmed'?`<button class="btn bgr bxs" onclick="updApptSt('${a.id}','Confirmed',{stay:true})">✓ Confirmed</button>`:''}
     <button class="btn bam bxs" onclick="openRs('${a.id}')">↩ Reschedule</button>
     ${when==='today'&&!a.checkedIn?`<button class="btn br bxs" onclick="checkInAppt('${a.id}')">Check in →</button>`:''}
   </div>
@@ -786,7 +786,7 @@ function handleCallOutcomeChange(type, id, directValue){
 
 function outcomeConfirm(type, id){
   if(type === 'appt'){
-    updApptSt(id, 'Confirmed');
+    updApptSt(id, 'Confirmed', {stay:true});
     haptic(); toast('✅ Appointment confirmed — card removed from calls');
     const a = S.appointments.find(x=>x.id===id);
     if(a){
@@ -799,7 +799,7 @@ function outcomeConfirm(type, id){
     const t = S.tasks.find(x=>x.id===id);
     if(!t) return;
     // If task has a linkedAppt, confirm it
-    if(t.linkedAppt) updApptSt(t.linkedAppt, 'Confirmed');
+    if(t.linkedAppt) updApptSt(t.linkedAppt, 'Confirmed', {stay:true});
     t.status='Done'; t.resolvedAt=nowTs();
     if(t.rowIdx){ shPut(CFG.TABS.t,'H'+t.rowIdx,'Done'); shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt); }
     haptic(); toast('✅ '+t.name+' — confirmed');
@@ -864,7 +864,7 @@ function outcomeNotVisiting(type, id){
   let name='', mobile='', detail='';
   if(type==='appt'){
     const a=S.appointments.find(x=>x.id===id);
-    if(a){ name=a.first+' '+a.last; mobile=a.mobile; detail=a.reason||''; updApptSt(id,'Cancelled'); }
+    if(a){ name=a.first+' '+a.last; mobile=a.mobile; detail=a.reason||''; updApptSt(id,'Cancelled',{stay:true}); }
   } else {
     const t=S.tasks.find(x=>x.id===id);
     if(t){ name=t.name; mobile=t.mobile; detail=t.detail||'';

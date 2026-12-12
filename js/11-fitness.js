@@ -216,7 +216,8 @@ async function confirmCourier(){
 
   showSpinner();
   const last=(document.getElementById('a-last')?.value||'').trim();
-  const aid=uid();
+  const _cdK=[first,mob,dispatchDate,addr,med].join('|');if(S._cdKey!==_cdK){S._cdKey=_cdK;S._cdAid=uid();}
+  const aid=S._cdAid;
   const reason=`Medicine courier: ${med||'prescription'}`;
   const bookedAt=nowTs();
 
@@ -224,6 +225,7 @@ async function confirmCourier(){
   const row=[aid,bookedAt,first,last,mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','','No','',S.addSrc];   // 15 columns, same layout as a normal booking (a missing ConfirmationHistory cell used to shift CheckedIn/LinkedVisit/Source one column left)
   const _ar=await shAppend(CFG.TABS.a,row);
   if(!_ar||!_ar.success){hideSpinner();showAErr('⚠️ Could not save the courier booking — check your connection and tap again',null);return;}
+  S._cdAid=null;S._cdKey=null;
   S.appointments.push({id:aid,rowIdx:_ar.rowIdx||0,bookedAt,first,last,mobile:mob,location:addr,date:dispatchDate,slot:'11:00',
     reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:'Medicine',type:'Courier'});
 
