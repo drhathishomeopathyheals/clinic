@@ -12,7 +12,7 @@ async function _fx(url,timeoutMs=20000,opts){
     const r=await fetch(url,ctl?{signal:ctl.signal}:undefined);
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();                      // an HTML error page throws here
-    if(d&&(d.error==='auth'||d.error==='locked')&&!(opts&&opts.pinTest)){_ls('zalak_pin',null);if(typeof _needPin==='function')_needPin(d.error)}
+    if(d&&(d.error==='auth'||d.error==='locked')&&!(opts&&opts.pinTest)){_ls('zalak_pin',null);_ls('zalak_user',null);if(typeof _needPin==='function')_needPin(d.error)}
     return d;
   }finally{if(t)clearTimeout(t)}
 }
