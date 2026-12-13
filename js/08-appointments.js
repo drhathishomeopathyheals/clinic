@@ -60,7 +60,7 @@ function selCalD(d){S.calDate=d;renderCalendar()}
 
 
 function openApptBooking(date, slot, prefillMob=''){
-  S._bkAid=null;S._bkKey=null;   // a new booking form is a new booking
+  S._bkAid=null;S._bkKey=null;S._bkTid=null;   // a new booking form is a new booking
   // Open booking form pre-filled with date+slot
   // Smart: if mobile entered and found → ask followup/medicine vs new consultation
   S.bkSlot=slot||'';
@@ -171,14 +171,16 @@ async function confirmBook(){
   if(S.appointments.some(a=>a.date===date&&a.slot===S.bkSlot&&a.status!=='Cancelled'&&!isCourier(a)&&!a.checkedIn)){errEl.textContent='This slot is already booked';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   errEl.style.display='none';
   
-  const _bkK=[first,last,mob,date,S.bkSlot].join('|');if(S._bkKey!==_bkK){S._bkKey=_bkK;S._bkAid=uid();}   // same form = same id, so a retry cannot double-book
+  const _bkK=[first,last,mob,date,S.bkSlot].join('|');if(S._bkKey!==_bkK){S._bkKey=_bkK;S._bkAid=uid();S._bkTid=uid();}   // same form = same id, so a retry cannot double-book
   const aid=S._bkAid;const bookedAt=nowTs();
   const row=[aid,bookedAt,first,last,mob,loc,date,S.bkSlot,reason,'Clinic','Booked','','No','',S.bkSrc];
-  const _r1=await shAppend(CFG.TABS.a,row);
+  const _tid=S._bkTid||uid();
+  const _taskRow=[_tid,bookedAt,todayStr(0),'Confirmation call',`${first} ${last}`.trim(),mob,`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,'Pending','Both',aid,'',0,'','','No',0,''];
+  const _r1=await shAppend(CFG.TABS.a,row,{follow:[{tab:CFG.TABS.t,row:_taskRow}]});   // if the booking has to be retried later, its reminder call is recreated with it
   if(!_r1||!_r1.success){errEl.textContent='⚠️ Could not save the booking — check your connection and tap Confirm again';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
-  S._bkAid=null;S._bkKey=null;
+  S._bkAid=null;S._bkKey=null;S._bkTid=null;
   S.appointments.push({id:aid,rowIdx:_r1.rowIdx||0,bookedAt,first,last,mobile:mob,location:loc,date,slot:S.bkSlot,reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:S.bkSrc});
-  const task={id:uid(),createdAt:bookedAt,due:todayStr(0),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
+  const task={id:_tid,createdAt:bookedAt,due:todayStr(0),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
   S.tasks.push(task);
   const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
   if(_tR?.rowIdx) task.rowIdx=_tR.rowIdx;

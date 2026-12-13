@@ -107,7 +107,7 @@ function showAddForm(type,prefillMob='',isFollowup=false){
   if(type==='followup'){isFollowup=true;type='consultation';}
   const addScr=document.getElementById('scr-add');
   if(addScr){const sc=addScr.querySelector('.cnt');if(sc)setTimeout(()=>sc.scrollTop=0,10);}
-  S.addType=type;S.addSrc='';S._manualTypeChoice=false;S._addVid=null;S._addKey=null;
+  S.addType=type;S.addSrc='';S._manualTypeChoice=false;S._addVid=null;S._addKey=null;S._addTid=null;
     {const _sb=document.getElementById('add-submit'),_bb=document.getElementById('add-book-btn');   // medicine Courier/Appointment modes used to leave these disabled for the NEXT form
      if(!window.__addLbl)window.__addLbl={s:_sb&&_sb.textContent,b:_bb&&_bb.textContent};
      if(_sb){_sb.disabled=false;_sb.style.opacity='1';_sb.textContent=window.__addLbl.s;}
@@ -406,7 +406,7 @@ async function submitAdd(){
   const ptype=isRepeat?'Repeat Patient':'New Patient';
   // the SAME form keeps the SAME id, so a retry after a lost reply cannot create a second patient
   const _addK=[type,first,mob,(document.getElementById('a-last')?.value||'').trim()].join('|');
-  if(S._addKey!==_addK){S._addKey=_addK;S._addVid=uid();}
+  if(S._addKey!==_addK){S._addKey=_addK;S._addVid=uid();S._addTid=uid();}
   const vid=S._addVid;
   const ts=nowTs();
   const tab={consultation:CFG.TABS.c,inquiry:CFG.TABS.i,medicine:CFG.TABS.m}[type]||CFG.TABS.c;
@@ -425,10 +425,12 @@ async function submitAdd(){
     row=[vid,ts,first,last||'',mob,complaint||notes,loc||'Walk-in',''];
   }
 
-  const result=await shAppend(tab,row);
+  const _addTid=S._addTid||uid();
+  const _follow=(type==='inquiry'&&mob)?[{tab:CFG.TABS.t,row:[_addTid,nowTs(),todayStr(1),'Inquiry callback',`${first} ${last||''}`.trim(),mob,complaint||'General inquiry','Pending','Both','',vid,0,'','','No',0,'']}]:[];
+  const result=await shAppend(tab,row,{follow:_follow});
   document.getElementById('a-sav').style.display='none';
   if(!result||!result.success){hideSpinner();showAErr('⚠️ Could not save to the sheet — check your connection and tap again',null);return;}
-  S._addVid=null;S._addKey=null;
+  S._addVid=null;S._addKey=null;S._addTid=null;
 
   if(type==='inquiry'){
     S.patients.unshift({id:vid,rowIdx:(result&&result.rowIdx)||0,tab:CFG.TABS.i,ts,first,last:last||'',
@@ -494,7 +496,7 @@ async function submitAdd(){
     // Create callback task if mobile provided
     if(mob){
       const cbTask={
-        id:uid(), createdAt:nowTs(), due:todayStr(1),
+        id:_addTid, createdAt:nowTs(), due:todayStr(1),
         type:'Inquiry callback',
         name:`${first} ${last||''}`.trim(),
         mobile:mob, detail:complaint||'General inquiry',

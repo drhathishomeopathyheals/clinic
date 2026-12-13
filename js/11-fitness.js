@@ -216,26 +216,28 @@ async function confirmCourier(){
 
   showSpinner();
   const last=(document.getElementById('a-last')?.value||'').trim();
-  const _cdK=[first,mob,dispatchDate,addr,med].join('|');if(S._cdKey!==_cdK){S._cdKey=_cdK;S._cdAid=uid();}
+  const _cdK=[first,mob,dispatchDate,addr,med].join('|');if(S._cdKey!==_cdK){S._cdKey=_cdK;S._cdAid=uid();S._cdTid=uid();}
   const aid=S._cdAid;
   const reason=`Medicine courier: ${med||'prescription'}`;
   const bookedAt=nowTs();
 
   // 1) the dispatch appointment — checked: if it cannot be saved, NOTHING is recorded and the form stays open
   const row=[aid,bookedAt,first,last,mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','','No','',S.addSrc];   // 15 columns, same layout as a normal booking (a missing ConfirmationHistory cell used to shift CheckedIn/LinkedVisit/Source one column left)
-  const _ar=await shAppend(CFG.TABS.a,row);
+  const _cdLedger=[aid,bookedAt,first,last,mob,med||'prescription','Courier','',`Courier to: ${addr} · dispatch ${dispatchDate}`];
+  const _cdTask=[S._cdTid||uid(),nowTs(),todayStr(0),'Confirmation call',(first+(last?' '+last:'')).trim(),mob,`Courier dispatch on ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr}`,'Pending','Both',aid,'',0,'','','No',0,''];
+  const _ar=await shAppend(CFG.TABS.a,row,{follow:[{tab:CFG.TABS.m,row:_cdLedger},{tab:CFG.TABS.t,row:_cdTask}]});
   if(!_ar||!_ar.success){hideSpinner();showAErr('⚠️ Could not save the courier booking — check your connection and tap again',null);return;}
-  S._cdAid=null;S._cdKey=null;
+  S._cdAid=null;S._cdKey=null;S._cdTid=null;
   S.appointments.push({id:aid,rowIdx:_ar.rowIdx||0,bookedAt,first,last,mobile:mob,location:addr,date:dispatchDate,slot:'11:00',
     reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:'Medicine',type:'Courier'});
 
   // 2) the medicine ledger — every courier dispatch is recorded in MedicineCollection (CollectedBy = Courier).
   //    Ledger rows are not clinic visits: loadAll() skips CollectedBy=Courier, so analytics are unaffected.
-  const _lr=await shAppend(CFG.TABS.m,[aid,bookedAt,first,last,mob,med||'prescription','Courier','',`Courier to: ${addr} · dispatch ${dispatchDate}`]);
+  const _lr=await shAppend(CFG.TABS.m,_cdLedger);
 
   // 3) reminder task for dispatch day
   const task={
-    _session:true,id:uid(),rowIdx:0,createdAt:nowTs(),due:todayStr(0),
+    _session:true,id:_cdTask[0],rowIdx:0,createdAt:_cdTask[1],due:todayStr(0),
     type:'Confirmation call',name:(first+(last?' '+last:'')).trim(),mobile:mob,
     detail:`Courier dispatch on ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr}`,
     status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',
