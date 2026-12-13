@@ -17,7 +17,7 @@
   window.lockApp=function(){_ls('zalak_pin',null);_ls('zalak_user',null);chip();_needPin('auth')};
   window._needPin=function(reason){
     window.__pinOpen=true;chip();           // a locked device must not keep showing a name
-    if(ov){if(reason==='locked')msg('Too many wrong attempts. Wait 10 minutes and try again.',true);return}
+    if(ov){if(reason==='locked')msg('Too many wrong attempts. Wait 10 minutes and try again.',true);else if(reason==='revoked')msg('This PIN is no longer accepted. Please sign in again.',true);return}
     ov=document.createElement('div');ov.id='pin-ov';
     ov.style.cssText='position:fixed;inset:0;z-index:10000;background:#fff;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;padding:24px';
     ov.innerHTML='<div style="width:100%;max-width:340px;text-align:center"><div style="font-size:42px">🔒</div><div style="font-size:20px;font-weight:700;margin:6px 0 4px">Dr. Hathi\'s Homeopathy Heals</div>'
@@ -40,6 +40,7 @@
     ov.querySelector('#pin-go').onclick=go;ov.querySelector('#pin-in').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
     setTimeout(()=>{try{document.getElementById('pin-in').focus()}catch(e){}},150);
     if(reason==='locked')msg('Too many wrong attempts. Wait 10 minutes and try again.',true);
+    else if(reason==='revoked')msg('This PIN is no longer accepted. Please sign in again.',true);
   };
   setTimeout(chip,0);window.addEventListener('resize',()=>{try{chip()}catch(e){}});
 })();

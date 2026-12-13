@@ -8,11 +8,17 @@ async function _fx(url,timeoutMs=20000,opts){
   if(window.__pinOpen&&!(opts&&opts.pinTest))return{error:'auth'};      // locked: do not hammer the server (it counts wrong attempts)
   const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
   const t=ctl?setTimeout(()=>ctl.abort(),timeoutMs):null;
+  const sentWith=(()=>{try{return new URL(url).searchParams.get('k')||''}catch(e){return''}})();   // the PIN THIS request carried
   try{
     const r=await fetch(url,ctl?{signal:ctl.signal}:undefined);
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();                      // an HTML error page throws here
-    if(d&&(d.error==='auth'||d.error==='locked')&&!(opts&&opts.pinTest)){_ls('zalak_pin',null);_ls('zalak_user',null);if(typeof _needPin==='function')_needPin(d.error)}
+    if(d&&(d.error==='auth'||d.error==='locked')&&!(opts&&opts.pinTest)){
+      const now=_ls('zalak_pin')||'';
+      // A refusal only counts if the PIN that was refused is still the one saved. A LATE reply to a request that was sent before
+      // (or with an older PIN than) the one just typed must not wipe the new PIN and lock the screen again.
+      if(sentWith===now){_ls('zalak_pin',null);_ls('zalak_user',null);if(typeof _needPin==='function')_needPin(d.error==='locked'?'locked':(now?'revoked':'auth'))}
+    }
     return d;
   }finally{if(t)clearTimeout(t)}
 }
