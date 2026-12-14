@@ -750,6 +750,8 @@ function showCallOutcome(type, id){
   }
   showCallOutcome._retrying=false;
   outcomeEl.style.display = 'block';
+  // on a short screen the choices can open below the visible area (e.g. under the courier payment buttons): bring them into view
+  setTimeout(()=>{try{outcomeEl.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},150);
   outcomeEl.innerHTML = `
     <div class="cc-outcome-lbl" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--texts);margin-bottom:8px">Call outcome</div>
     <div class="outcome-pills">

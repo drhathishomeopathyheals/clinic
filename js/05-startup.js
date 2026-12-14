@@ -113,6 +113,7 @@ async function loadAll(){
     // Load patients master tab if available
     try{
       const pr=await shRead(CFG.TABS.p);
+      if(window.masterLoad&&(pr.length>1||!window.__failedTabs.has(CFG.TABS.p)))masterLoad(pr);      // keep the Patients tab rows in memory so every update can MERGE with them
       if(pr.length>1){
         // Merge DOB and location data from Patients tab into S.patients
         const mobMap={};

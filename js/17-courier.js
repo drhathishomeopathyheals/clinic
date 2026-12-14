@@ -66,6 +66,7 @@
     const when=nowTs();e.amount=amt;e.status='Received';e.paidOn=when;e.ts=when;
     openTasks(aid).forEach(t=>taskClose(t,'Done'));
     haptic();toast('✅ Payment '+money(amt)+' recorded — counted in revenue',4200);refresh();
+    if(window.syncPatientRow)syncPatientRow({mobile:e.mobile,first:e.first,last:e.last,location:''});
     await ledgerPut(e,{H:amt,J:when,K:'Received'});
   }
   window.recordCourierPayment=function(aid){
@@ -123,6 +124,7 @@
       }
       haptic();toast(unpaid?'📦 Dispatched — payment still to be collected (doctor review)':'📦 Dispatched',4200);refresh();
       if(S.stack&&S.stack.length&&S.tab!=='briefing'){try{showApptDetail(aid)}catch(x){}}
+      if(window.syncPatientRow)syncPatientRow({mobile:e.mobile,first:e.first,last:e.last,location:''});
       await ledgerPut(e,{I:note});
     };
     if(e.status==='Received'||e.status==='Not made')return go(false);
@@ -139,7 +141,7 @@
   window.askCourierRefund=function(aid){
     const e=entry(aid);if(!e||e.status!=='Received')return;
     ask({title:'Payment was recorded',body:money(e.amount)+' was recorded for this dispatch. Was it <b>refunded</b>? A refund removes it from revenue.',yes:'Yes, refunded — remove from revenue',no:'No, keep it as revenue',danger:true,onYes:async()=>{
-      e.status='Refunded';toast('Marked as refunded — removed from revenue',4200);refresh();await ledgerPut(e,{K:'Refunded'});
+      e.status='Refunded';toast('Marked as refunded — removed from revenue',4200);refresh();if(window.syncPatientRow)syncPatientRow({mobile:e.mobile,first:e.first,last:e.last,location:''});await ledgerPut(e,{K:'Refunded'});
     }});
   };
   // ---------- screens ----------
@@ -178,6 +180,7 @@
     if(!r||!r.success){a.checkedIn=false;a.status=prevSt;if(a.rowIdx){shPut(CFG.TABS.a,'K'+a.rowIdx,prevSt);shPut(CFG.TABS.a,'M'+a.rowIdx,'No')}renderAll();updateBadges();toast('⚠️ Check-in could not be saved — try again');return}
     S.patients.unshift({id:vid,rowIdx:r.rowIdx||0,tab:CFG.TABS.m,ts,first:a.first,last:a.last||'',mobile:a.mobile,location:a.location||'',ptype:'Medicine Collection',complaint:med,notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Medicine',paymentCollected:false,dob:''});
     if(typeof closeApptCalls==='function')closeApptCalls(a.id);
+    if(window.syncPatientRow)syncPatientRow({mobile:a.mobile,first:a.first,last:a.last,location:a.location||'',complaint:med,ts,dob:''});
     calcRepeat();renderAll();updateBadges();if(S.stack.length)goBack();
   };
 })();

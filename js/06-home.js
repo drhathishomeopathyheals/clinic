@@ -398,7 +398,10 @@ async function submitAdd(){
   };
   if(!first){hideSpinner();showAErr('Please enter first name','a-first');return;}
   if(type==='inquiry'&&mob&&mob.length!==10){hideSpinner();showAErr('Mobile must be 10 digits','a-mob');return;}
-  if((type==='consultation')&&!mob){hideSpinner();showAErr('Mobile number is required','a-mob');return;}
+  if((type==='consultation')&&!mob){          // a patient may prefer not to share a number: allowed, but only on purpose
+    if(!S._noMobOK){hideSpinner();askNoMobile(()=>{S._noMobOK=true;submitAdd()});return;}
+  }
+  S._noMobOK=false;
   if(mob&&mob.length!==10){hideSpinner();showAErr('Mobile must be exactly 10 digits','a-mob');return;}
   if(type==='consultation'&&!complaint){hideSpinner();showAErr('Please enter the chief complaint','a-cc');return;}
 
@@ -454,6 +457,7 @@ async function submitAdd(){
       paymentCollected:false,dob
     });
     calcRepeat();
+    syncPatientRow({mobile:mob,first,last,location:loc,complaint,ts,dob,source:S.addSrc});     // a new person who only collects medicine is on the Patients list from the moment they are queued
   }
 
   if(type==='consultation'){

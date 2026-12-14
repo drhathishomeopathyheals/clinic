@@ -242,6 +242,7 @@ async function confirmCourier(){
   //    Ledger rows are not clinic visits: loadAll() skips CollectedBy=Courier, so analytics are unaffected.
   const _lr=await shAppend(CFG.TABS.m,_cdLedger);
   (S.courierPay=S.courierPay||[]).push({id:aid,rowIdx:(_lr&&_lr.rowIdx)||0,first,last,mobile:mob,med:med||'prescription',amount:paid,notes:_cdLedger[8],paidOn:paid?bookedAt:'',ts:bookedAt,status:paid?'Received':'To collect'});
+  if(paid&&window.syncPatientRow)syncPatientRow({mobile:mob,first,last,location:''});      // paid in advance: the person is on the Patients list now
 
   // 3) reminder task for dispatch day
   const task={
