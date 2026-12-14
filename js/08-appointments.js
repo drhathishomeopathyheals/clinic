@@ -60,6 +60,7 @@ function selCalD(d){S.calDate=d;renderCalendar()}
 
 
 function openApptBooking(date, slot, prefillMob=''){
+  S.bkSrc=S._pendingBkSrc||'';S._pendingBkSrc='';   // only the form opened straight from the Medicine form carries 'Medicine'
   S._bkAid=null;S._bkKey=null;S._bkTid=null;   // a new booking form is a new booking
   // Open booking form pre-filled with date+slot
   // Smart: if mobile entered and found → ask followup/medicine vs new consultation
@@ -237,6 +238,7 @@ function showApptDetail(aid){
           </a>`:''}
         </div>
 
+        ${isCourier(a)?courierDetailBlock(a):''}
         <!-- Call outcome dropdown — rendered by showCallOutcome() -->
         <div class="cc-outcome" id="cc-outcome-${a.id}"></div>
         <div id="nudge-btc-${a.id}"></div>
@@ -246,28 +248,62 @@ function showApptDetail(aid){
           
           
           ${isToday&&!a.checkedIn&&!isCourier(a)?`<button class="btn br bsm" onclick="checkInAppt('${a.id}')">Check in → queue</button>`:''}
-          <button class="btn bsl bsm" onclick="updApptSt('${a.id}','No Show')" style="color:var(--amber)">No show</button>
-          <button class="btn bsl bsm" onclick="updApptSt('${a.id}','Cancelled')" style="color:var(--red)">Cancel</button>
         </div>
       `}
     </div>
-    ${a.mobile?`<button class="btn bbl bfl" onclick="showP360ByMob('${a.mobile}')">View full patient history</button>`:''}`;
+    ${a.mobile?`<button class="btn bbl bfl" onclick="showP360ByMob('${a.mobile}')">View full patient history</button>`:''}
+    ${(isCancelled||a.checkedIn||a.status==='Completed')?'':`<div id="ad-more" style="margin-top:34px;padding-top:12px;border-top:1px dashed #cbd5e1">
+      <div style="font-size:12px;color:var(--texts);margin-bottom:8px">More actions</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn bsm" style="background:transparent;border:1px solid #e5e7eb;color:#b45309;font-weight:500" onclick="askApptAction('${a.id}','noshow')">Mark as no-show</button>
+        <button class="btn bsm" style="background:transparent;border:1px solid #e5e7eb;color:#b91c1c;font-weight:500" onclick="askApptAction('${a.id}','cancel')">Cancel appointment</button>
+      </div>
+    </div>`}`;
+}
+
+// The medicine ledger keeps one row per courier dispatch. When the dispatch is cancelled that row is marked so it never reads as a real dispatch;
+// reactivating restores it. (Rows are never deleted: that would shift every row number the app tracks.)
+async function markCourierLedger(a,cancelled){
+  try{
+    const v=await _readRaw(CFG.TABS.m);
+    if(v===null){_netFail('⚠️ Could not reach the sheet to mark the medicine-ledger entry as cancelled — please update it by hand');return}
+    let row=0;for(let i=1;i<v.length;i++){if(String(v[i][0])===String(a.id)){row=i+1;break}}
+    if(!row)return;
+    const cur=String(v[row-1][8]||''),base=cur.replace(/^CANCELLED · /,''),next=cancelled?('CANCELLED · '+base):base;
+    if(next!==cur)await shPut(CFG.TABS.m,'I'+row,next,{rowId:a.id,who:((a.first||'')+' '+(a.last||'')).trim()});
+  }catch(e){}
 }
 
 async function updApptSt(aid,st,opt){      // opt.stay = true: do NOT jump to the appointment screen (used by Briefing outcomes)
   showSpinner();
   const a=S.appointments.find(x=>x.id===aid);if(!a){hideSpinner();return;}
+  // Safety rules (found by UAT):
+  // 1) a patient who has already been checked in cannot be cancelled or marked as a no-show
+  if((st==='Cancelled'||st==='No Show')&&(a.checkedIn||a.status==='Completed')){hideSpinner();toast('Already checked in — this appointment cannot be cancelled or marked as a no-show',4200);return;}
+  // 2) reactivating must not double-book a slot someone else has taken in the meantime
+  if(st==='Booked'&&(a.status==='Cancelled'||a.status==='No Show')&&!isCourier(a)&&S.appointments.some(x=>x.id!==aid&&x.date===a.date&&x.slot===a.slot&&x.status!=='Cancelled'&&!isCourier(x)&&!x.checkedIn)){hideSpinner();toast('⚠️ That time slot is now taken — use Reschedule instead',4200);return;}
   const prev=a.status;a.status=st;
+  const setTask=(t,status)=>{t.status=status;t.resolvedAt=(status==='Pending')?'':nowTs();
+    const w=()=>{if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,status);shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);}};
+    if(t.rowIdx)w();else if(t._rowP)t._rowP.then(w);};      // a task saved a moment ago may not know its row yet: wait for it
+  if(isCourier(a)&&(st==='Cancelled'||(st==='Booked'&&prev==='Cancelled')))markCourierLedger(a,st==='Cancelled');
+  // 3) a call about an appointment that no longer stands is closed, so Briefing stops asking staff to make it
+  if(st==='Cancelled'||st==='No Show')S.tasks.filter(t=>t.linkedAppt===aid&&['Confirmation call','Courier payment','Courier payment review'].includes(t.type)&&t.status==='Pending').forEach(t=>setTask(t,'Cancelled'));
+  // 4) reactivated (a mistake, or the patient is coming after all): withdraw the no-show follow-up and bring the confirmation call back
+  if(st==='Booked'&&(prev==='Cancelled'||prev==='No Show')){
+    S.tasks.filter(t=>t.linkedAppt===aid&&t.type==='No show'&&t.status==='Pending').forEach(t=>setTask(t,'Cancelled'));
+    S.tasks.filter(t=>t.linkedAppt===aid&&['Confirmation call','Courier payment','Courier payment review'].includes(t.type)&&t.status==='Cancelled').forEach(t=>setTask(t,'Pending'));
+  }
   if(st==='Confirmed'){   // confirming an appointment closes its confirmation-call task (in memory AND in the sheet)
     S.tasks.filter(t=>t.linkedAppt===aid&&t.type==='Confirmation call'&&t.status!=='Done').forEach(t=>{t.status='Done';t.resolvedAt=nowTs();if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);}});
   }
   if(!a.history)a.history=[];
   a.history.push({from:prev,to:st,at:nowTs()});
   if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,st);}
-  if(st==='No Show'){
+  if(st==='No Show'&&!S.tasks.some(t=>t.linkedAppt===a.id&&t.type==='No show'&&t.status==='Pending')){
     const task={id:uid(),createdAt:nowTs(),due:todayStr(0),type:'No show',name:`${a.first} ${a.last}`,mobile:a.mobile,detail:`Missed appt ${fmtDateSh(a.date)} ${a.slot}`,status:'Pending',linkedAppt:a.id,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
     S.tasks.push(task);
-    shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
+    task._rowP=shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)task.rowIdx=r.rowIdx;return r});
   }
   haptic();
   const msgs={'Confirmed':'✅ Appointment confirmed','No Show':'⚠️ Marked as no show','Cancelled':'❌ Appointment cancelled','Booked':'↩ Appointment reactivated'};
@@ -291,6 +327,7 @@ async function checkInAppt(aid){
   toast(`✅ ${a.first} ${a.last} checked in → added to queue`);
   if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,'Completed');shPut(CFG.TABS.a,`M${a.rowIdx}`,'Yes');}
   calcRepeat();
+  if((a.source==='Medicine'&&!isCourier(a))||/^Medicine collection/i.test(a.reason||'')){return checkInMedicine(a,_prevSt);}     // a collection appointment is a MEDICINE visit (like "Add to queue"), not a consultation
   // Don't add to queue if already there (prevents duplicates)
   const alreadyInQueue=S.patients.some(p=>p.mobile===a.mobile&&
     (p.status==='Waiting'||p.status==='Call In'||p.status==='In Room'));
@@ -302,6 +339,7 @@ async function checkInAppt(aid){
   if(!_rc||!_rc.success){a.checkedIn=false;a.status=_prevSt;if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,_prevSt);shPut(CFG.TABS.a,`M${a.rowIdx}`,'No');}renderAll();updateBadges();toast('⚠️ Check-in could not be saved — please try again');return;}
   S.patients.unshift({id:vid,rowIdx:_rc.rowIdx||0,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
   syncPatientRow({mobile:a.mobile,first:a.first,last:a.last,location:a.location||'',complaint:a.reason||'',ts,dob:''});
+  closeApptCalls(aid);
   calcRepeat();renderAll();updateBadges();
   if(S.stack.length)goBack();
 }
@@ -402,6 +440,12 @@ async function confirmRs(){
   const prev=`${fmtDateSh(a.date)} ${a.slot}`;a.date=date;a.slot=S.rsSlot;a.status='Booked';
   a.history.push({from:prev,to:`${fmtDateSh(date)} ${S.rsSlot}`,at:nowTs()});
   if(a.rowIdx)shPutRow(CFG.TABS.a,a.rowIdx,{G:date,H:S.rsSlot,K:'Booked'});
+  // the OLD pending confirmation call (for the old date) is superseded: withdraw it, so staff are not told to call twice
+  S.tasks.filter(t=>t.linkedAppt===a.id&&t.type==='Confirmation call'&&t.status==='Pending').forEach(t=>{t.status='Cancelled';t.resolvedAt=nowTs();const w=()=>{if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Cancelled');shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt)}};if(t.rowIdx)w();else if(t._rowP)t._rowP.then(w)});
+  if(isCourier(a)){   // a courier dispatch has no confirmation call: its payment reminder moves with it
+    if(typeof courierRescheduled==='function')courierRescheduled(a);
+    haptic();hideSpinner();toast(`✅ Dispatch moved to ${fmtDateSh(date)}`);closeM('rs-mov');S.rsSlot='';renderAll();updateBadges();return;
+  }
   const task={id:uid(),createdAt:nowTs(),due:todayStr(0),type:'Confirmation call',name:`${a.first} ${a.last}`,mobile:a.mobile,detail:`Confirm rescheduled appt on ${fmtDateSh(date)} at ${S.rsSlot}`,status:'Pending',linkedAppt:a.id,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
   S.tasks.push(task);
   const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
@@ -413,6 +457,48 @@ async function confirmRs(){
   closeM('rs-mov');
   S.rsSlot='';
   renderAll();updateBadges();
+}
+
+// Ask before cancelling an appointment or marking a no-show. The safe answer ("Keep") is the big default button.
+// mode: 'detail' = from the appointment screen, 'stay' = from a Briefing call outcome (stay on Briefing), 'card' = the Briefing card's own button
+function askApptAction(aid,kind,mode){
+  const a=S.appointments.find(x=>x.id===aid);if(!a||document.getElementById('appt-ask'))return;
+  const cancel=kind==='cancel';
+  if(a.checkedIn||a.status==='Completed'){toast('Already checked in — this appointment cannot be cancelled or marked as a no-show',4200);return;}
+  if(a.status===(cancel?'Cancelled':'No Show'))return;
+  const who=((a.first||'')+' '+(a.last||'')).trim()||'this patient';
+  const when=fmtDateSh(a.date)+' at '+(CFG.SL[a.slot]||a.slot||'—');
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ov=document.createElement('div');ov.id='appt-ask';
+  ov.style.cssText='position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
+  ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px">'
+    +'<div style="font-size:18px;font-weight:700;margin-bottom:6px">'+(cancel?'Cancel this appointment?':'Mark as no-show?')+'</div>'
+    +'<div style="font-size:15px;margin-bottom:4px"><b>'+esc(who)+'</b></div><div style="font-size:14px;color:#4b5563;margin-bottom:10px">'+esc(when)+'</div>'
+    +'<div style="font-size:13px;color:#6b7280;margin-bottom:16px">'+(cancel?'The slot will be freed. You can reactivate it later.':'The patient is recorded as not having come, and a follow-up task is created.')+'</div>'
+    +'<button id="ask-keep" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700">'+(cancel?'Keep appointment':'Not a no-show')+'</button>'
+    +'<button id="ask-yes" style="width:100%;margin-top:12px;background:#fff;color:'+(cancel?'#b91c1c':'#b45309')+';border:1px solid '+(cancel?'#fca5a5':'#fcd34d')+';border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+(cancel?'Yes, cancel appointment':'Yes, mark as no-show')+'</button></div>';
+  const close=()=>{document.removeEventListener('keydown',onKey);ov.remove()};
+  const onKey=e=>{if(e.key==='Escape')close()};
+  document.addEventListener('keydown',onKey);
+  ov.addEventListener('click',e=>{if(e.target===ov)close()});
+  document.body.appendChild(ov);
+  ov.querySelector('#ask-keep').onclick=close;
+  ov.querySelector('#ask-yes').onclick=async function(){
+    this.disabled=true;ov.querySelector('#ask-keep').disabled=true;close();           // one tap = one change, even if it is tapped twice
+    if(mode==='card')return cancelAppt(aid);
+    await updApptSt(aid,cancel?'Cancelled':'No Show',mode==='stay'?{stay:true}:undefined);
+    if(cancel&&typeof askCourierRefund==='function')askCourierRefund(aid);     // a courier payment that was recorded: refunded or kept?
+  };
+  setTimeout(()=>{try{ov.querySelector('#ask-keep').focus()}catch(e){}},50);
+}
+
+// the patient has arrived and been checked in: the call that was set up to confirm the appointment is no longer needed
+function closeApptCalls(aid){
+  S.tasks.filter(t=>t.linkedAppt===aid&&t.type==='Confirmation call'&&t.status==='Pending').forEach(t=>{
+    t.status='Done';t.resolvedAt=nowTs();
+    const w=()=>{if(t.rowIdx){shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt)}};
+    if(t.rowIdx)w();else if(t._rowP)t._rowP.then(w);
+  });
 }
 
 async function cancelAppt(aid){

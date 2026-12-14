@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#C0392B">
   <title>Dr. Hathi's Homeopathy Heals</title>
-  <link rel="stylesheet" href="css/style.css?v=20261213-1448">
+  <link rel="stylesheet" href="css/style.css?v=20261213-2046">
 </head>
 
 <body>
@@ -137,6 +137,7 @@
     <div id="med-courier-fields" style="display:none;margin-top:10px;background:var(--greyl);border-radius:var(--r);padding:12px">
       <div class="fg" style="margin-bottom:8px"><label class="fl">Courier address</label><textarea class="fi" id="med-courier-addr" placeholder="Full delivery address…" style="min-height:60px"></textarea></div>
       <div class="fg" style="margin-bottom:0"><label class="fl">Expected dispatch date</label><input class="fi" id="med-courier-date" type="date" style="color-scheme:light" min="${todayStr()}"></div>
+      <div class="fg" style="margin:10px 0 0"><label class="fl">Payment received now (₹) — optional</label><input class="fi" id="med-courier-paid" type="number" inputmode="numeric" min="0" step="1" placeholder="Leave empty if the patient will pay before dispatch"><div style="font-size:11px;color:var(--texts);margin-top:3px">The amount the patient pays the clinic for the medicine. Not the courier's own charge — the patient pays that directly.</div></div>
     </div>
   </div>
   <div class="fg" id="ag-med" style="display:none"><label class="fl">Ongoing treatment / medicine <span style="font-weight:400;color:var(--texts)">(auto-filled from history)</span></label><input class="fi" id="a-med" type="text" placeholder="e.g. Hairfall — month 3 (auto-fills on patient search)"></div>
@@ -367,22 +368,23 @@
     </div>
   </div>
 </div>
-<script src="js/01-config.js?v=20261213-1448"></script>
-<script src="js/02-state.js?v=20261213-1448"></script>
-<script src="js/03-api.js?v=20261213-1448"></script>
-<script src="js/04-helpers.js?v=20261213-1448"></script>
-<script src="js/05-startup.js?v=20261213-1448"></script>
-<script src="js/06-home.js?v=20261213-1448"></script>
-<script src="js/07-queue.js?v=20261213-1448"></script>
-<script src="js/08-appointments.js?v=20261213-1448"></script>
-<script src="js/09-briefing.js?v=20261213-1448"></script>
-<script src="js/10-analytics.js?v=20261213-1448"></script>
-<script src="js/11-fitness.js?v=20261213-1448"></script>
-<script src="js/12-search.js?v=20261213-1448"></script>
-<script src="js/13-voice.js?v=20261213-1448"></script>
-<script src="js/14-safety.js?v=20261213-1448"></script>
-<script src="js/15-outbox.js?v=20261213-1448"></script>
-<script src="js/16-pin.js?v=20261213-1448"></script>
+<script src="js/01-config.js?v=20261213-2046"></script>
+<script src="js/02-state.js?v=20261213-2046"></script>
+<script src="js/03-api.js?v=20261213-2046"></script>
+<script src="js/04-helpers.js?v=20261213-2046"></script>
+<script src="js/05-startup.js?v=20261213-2046"></script>
+<script src="js/06-home.js?v=20261213-2046"></script>
+<script src="js/07-queue.js?v=20261213-2046"></script>
+<script src="js/08-appointments.js?v=20261213-2046"></script>
+<script src="js/09-briefing.js?v=20261213-2046"></script>
+<script src="js/10-analytics.js?v=20261213-2046"></script>
+<script src="js/11-fitness.js?v=20261213-2046"></script>
+<script src="js/12-search.js?v=20261213-2046"></script>
+<script src="js/13-voice.js?v=20261213-2046"></script>
+<script src="js/14-safety.js?v=20261213-2046"></script>
+<script src="js/15-outbox.js?v=20261213-2046"></script>
+<script src="js/16-pin.js?v=20261213-2046"></script>
+<script src="js/17-courier.js?v=20261213-2046"></script>
 <script>
 // ── Bootstrap ────────────────────────────────────────────────
 checkDesktop();

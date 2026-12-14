@@ -159,7 +159,7 @@ async function saveUpdate(){
       status:'Pending',linkedAppt:'',linkedVisit:p.id,
       retryCount:0,_session:true,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
     S.tasks.push(ft);
-    shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,ft.name,ft.mobile,ft.detail,ft.status,'Both','',ft.linkedVisit,0,'','','No',0,'']);
+    shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,ft.name,ft.mobile,ft.detail,ft.status,'Both','',ft.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)ft.rowIdx=r.rowIdx});
     // Google review nudge for meaningful visits
     if((parseInt(amt)||0)>=300&&p.mobile){
       const rt={id:uid(),createdAt:nowTs(),due:todayStr(CFG.FOLLOWUP_DEFAULT_DAYS*2),type:'Google Review',
@@ -168,7 +168,7 @@ async function saveUpdate(){
         linkedAppt:'',linkedVisit:p.id,retryCount:0,actionHistory:'',
         resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
       S.tasks.push(rt);
-      shAppend(CFG.TABS.t,[rt.id,rt.createdAt,rt.due,rt.type,rt.name,rt.mobile,rt.detail,rt.status,'Both','',rt.linkedVisit,0,'','','No',0,'']);
+      shAppend(CFG.TABS.t,[rt.id,rt.createdAt,rt.due,rt.type,rt.name,rt.mobile,rt.detail,rt.status,'Both','',rt.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)rt.rowIdx=r.rowIdx});
     }
   }
 }

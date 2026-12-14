@@ -85,7 +85,7 @@ async function shPutRow(tab,rowIdx,cellMap){
 async function shPut(tab,cell,val,opts){
   const r=await _write(_u({action:'put',tab,cell,val}));
   if(r){if(window.outboxDonePut)outboxDonePut(tab,cell);return r}
-  if(!(opts&&opts.noQueue)&&window.outboxAdd){const ri=_rowInfo(tab,cell);outboxAdd({kind:'put',tab,cell,val:String(val),rowId:ri.id||'',who:ri.who||''})}
+  if(!(opts&&opts.noQueue)&&window.outboxAdd){const ri=_rowInfo(tab,cell);outboxAdd({kind:'put',tab,cell,val:String(val),rowId:(opts&&opts.rowId)||ri.id||'',who:ri.who||(opts&&opts.who)||''})}
   return null;
 }
 async function shUpsert(tab,keyCol,keyVal,row,opts){

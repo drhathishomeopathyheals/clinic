@@ -94,12 +94,18 @@ async function loadAll(){
     try{
       const mr=await shRead(CFG.TABS.m);
       if(mr.length>1){
+        // Courier dispatches are not clinic visits, but the payment the patient made for the couriered medicine IS clinic revenue
+        S.courierPay=mr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])&&r[6]==='Courier').map(({r,j})=>{
+          const amount=parseInt(r[7])||0,note=_T(r[8]),k=_T(r[10]);
+          const st=['To collect','Received','Not made','Refunded'].includes(k)?k:(/^CANCELLED/.test(note)?'Refunded':(amount>0?'Received':'To collect'));
+          return{id:_T(r[0]),rowIdx:j+1,first:_T(r[2]),last:_T(r[3]),mobile:String(r[4]||''),med:_T(r[5]),amount,notes:note,paidOn:_T(r[9])||_T(r[1]),ts:_T(r[9])||_T(r[1]),status:st};
+        });
         // Add to S.patients as medicine type entries for history tracking
         const medRows=mr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])&&r[6]!=='Courier').map(({r,j})=>({
           id:_T(r[0]),ts:_T(r[1]),first:_T(r[2]),last:_T(r[3]),
           mobile:String(r[4]||''),complaint:_T(r[5]),location:_T(r[6]),
           amount:r[7]||'',type:'Medicine',ptype:'Medicine Collection',
-          tab:CFG.TABS.m,status:'Done',rowIdx:j+1
+          tab:CFG.TABS.m,status:(r[7]===''||r[7]==null)?'Waiting':'Done',rowIdx:j+1
         }));
         S.patients.push(...medRows.filter(m=>!_conv.has(String(m.mobile)+'|'+m.ts)));
       }

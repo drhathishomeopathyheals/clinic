@@ -22,7 +22,7 @@ function renderBriefing(){
   // CALLS: all calls merged — appt confirmations + follow-ups + inquiries
   const allCallTasks=S.tasks.filter(t=>
     (t.status==='Pending'||t.status==='No Answer')&&t.due<=today&&
-    t.type!=='Google Review'&&t.type!=='Doctor Review'&&t.type!=='No show'
+    t.type!=='Google Review'&&t.type!=='Doctor Review'&&t.type!=='No show'&&!(window.COURIER_TASK_TYPES||[]).includes(t.type)
   );
   const doctorReviewTasks=S.tasks.filter(t=>
     t.status==='Pending'&&t.type==='Doctor Review'
@@ -34,7 +34,7 @@ function renderBriefing(){
 
   // BEFORE CLOSING: set follow-up + win-back
   const noFu=S.patients.filter(p=>
-    (p.status==='Done'||p.status==='Checked Out')&&
+    (p.status==='Done'||p.status==='Checked Out')&&p.type!=='Medicine'&&p.ptype!=='Medicine Collection'&&
     (!p.followup||p.followup==='')&&p.followup!=='none'&&
     tp.some(t=>t.id===p.id)  // only today's patients
   );
@@ -146,6 +146,13 @@ function renderBriefing(){
       if(t.detail?.toLowerCase().includes('not visiting')) return;
       h+=briefingTaskCard(t);
     });
+  }
+
+  // ══ SECTION 2a: COURIER PAYMENTS (due the day before dispatch; stays until resolved) ═══════════
+  const courierTasks=S.tasks.filter(t=>(window.COURIER_TASK_TYPES||[]).includes(t.type)&&t.status==='Pending'&&t.due<=today);
+  if(courierTasks.length){
+    h+=`<div class="bsec-hdr action">📦 Courier payments (${courierTasks.length})</div>`;
+    courierTasks.forEach(t=>{h+=courierPayCard(t)});
   }
 
   // ══ SECTION 2b: DOCTOR REVIEW ══════════════════════════════════
@@ -471,8 +478,8 @@ function showApptCallOutcome(aid){
     <button class="co-btn" onclick="updApptSt('${aid}','Confirmed',{stay:true});this.closest('.call-outcome').remove()">✓ Confirmed — will come</button>
     <button class="co-btn" onclick="openRs('${aid}');this.closest('.call-outcome').remove()">↩ Wants to reschedule</button>
     <button class="co-btn" onclick="this.closest('.call-outcome').remove()">⏰ Call back later</button>
-    <button class="co-btn" onclick="updApptSt('${aid}','No Show',{stay:true});this.closest('.call-outcome').remove()">📵 No answer / No show</button>
-    <button class="co-btn" onclick="updApptSt('${aid}','Cancelled',{stay:true});this.closest('.call-outcome').remove()">✕ Cancel appointment</button>`;
+    <button class="co-btn" onclick="askApptAction('${aid}','noshow','stay')">📵 No answer / No show</button>
+    <button class="co-btn" onclick="askApptAction('${aid}','cancel','stay')">✕ Cancel appointment</button>`;
   card.appendChild(oc);
 }
 
@@ -497,7 +504,7 @@ function apptTaskCard(a,when){
     ${when==='today'&&!a.checkedIn?`<button class="btn br bxs" onclick="checkInAppt('${a.id}')">Check in →</button>`:''}
   </div>
   <div style="display:flex;gap:6px;padding-top:8px;border-top:0.5px solid var(--border);margin-top:6px">
-    <button class="btn bsl bxs" style="color:var(--red);border-color:var(--redm);flex:1;justify-content:center" onclick="cancelAppt('${a.id}')">✕ Cancel appointment</button>
+    <button class="btn bsl bxs" style="color:var(--red);border-color:var(--redm);flex:1;justify-content:center" onclick="askApptAction('${a.id}','cancel','card')">✕ Cancel appointment</button>
     <button class="btn bsl bxs" style="color:var(--texts);flex:1;justify-content:center" onclick="closeApptReminder('${a.id}')">✓ Close reminder</button>
   </div>
   </div>`;
@@ -679,7 +686,7 @@ async function closeTask(tid){
         status:'Pending',linkedAppt:'',linkedVisit:t.linkedVisit,
         retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
       S.tasks.push(rt2);
-      shAppend(CFG.TABS.t,[rt2.id,nowTs(),'Google Review',rt2.detail,rt2.mobile,rt2.name,'',rt2.due,'Pending','','','',0,'','',0,'']);
+      shAppend(CFG.TABS.t,[rt2.id,rt2.createdAt,rt2.due,rt2.type,rt2.name,rt2.mobile,rt2.detail,rt2.status,'Both',rt2.linkedAppt||'',rt2.linkedVisit||'',0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)rt2.rowIdx=r.rowIdx});
     }
   }
 }

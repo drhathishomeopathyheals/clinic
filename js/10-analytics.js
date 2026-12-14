@@ -29,8 +29,10 @@ function renderAnalytics(toggleHTML=''){
   try{
   const pts=filterPeriod(S.patients,S.period);
   const total=pts.length,newPts=pts.filter(p=>!p.isRepeat).length,repeat=pts.filter(p=>p.isRepeat).length;
-  const rev=pts.reduce((s,p)=>s+(parseInt(p.amount)||0),0);
-  const avg=total>0?Math.round(rev/total):0;
+  const visitRev=pts.reduce((s,p)=>s+(parseInt(p.amount)||0),0);
+  const courierRev=filterPeriod((S.courierPay||[]).filter(c=>c.status==='Received'&&c.amount>0).map(c=>({ts:c.paidOn||c.ts,amount:c.amount})),S.period).reduce((s,c)=>s+c.amount,0);   // courier-medicine payments, counted on the date they were confirmed
+  const rev=visitRev+courierRev;
+  const avg=total>0?Math.round(visitRev/total):0;
   const repeatRate=total>0?Math.round(repeat/total*100):0;
   const complaints={};pts.forEach(p=>{if(p.complaint){const k=p.complaint.toLowerCase().trim();complaints[k]=(complaints[k]||0)+1}});
   const topC=Object.entries(complaints).sort((a,b)=>b[1]-a[1]).slice(0,6);const maxC=topC[0]?.[1]||1;
@@ -41,7 +43,7 @@ function renderAnalytics(toggleHTML=''){
   let h=toggleHTML+`<div class="psel">${['yesterday','today','week','month','3m','year','all'].map(p=>`<button class="pb${S.period===p?' on':''}" onclick="setPeriod('${p}')">${{yesterday:'Yest.',today:'Today',week:'Week',month:'Month','3m':'3M',year:'Year',all:'All'}[p]}</button>`).join('')}</div>
   <div class="stats3">
     <div class="sbox" onclick="showDrill('all','All patients')"><div class="sbox-n" style="color:#111827">${total}</div><div class="sbox-l">Total patients</div></div>
-    <div class="sbox"><div class="sbox-n" style="color:var(--greend)">${fmtRev(rev)}</div><div class="sbox-l">Revenue</div></div>
+    <div class="sbox"><div class="sbox-n" style="color:var(--greend)">${fmtRev(rev)}</div><div class="sbox-l">Revenue${courierRev>0?`<div style="font-size:10px;font-weight:500;margin-top:2px">of which courier medicine ${fmtRev(courierRev)}</div>`:''}</div></div>
     <div class="sbox" onclick="showDrill('repeat','Repeat patients')"><div class="sbox-n" style="color:var(--greend)">${repeat}</div><div class="sbox-l">Repeat patients</div></div>
     <div class="sbox"><div class="sbox-n" style="color:#111827">${fmtRev(avg)}</div><div class="sbox-l">Avg per patient</div></div>
   </div>

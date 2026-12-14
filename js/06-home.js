@@ -108,6 +108,7 @@ function showAddForm(type,prefillMob='',isFollowup=false){
   const addScr=document.getElementById('scr-add');
   if(addScr){const sc=addScr.querySelector('.cnt');if(sc)setTimeout(()=>sc.scrollTop=0,10);}
   S.addType=type;S.addSrc='';S._manualTypeChoice=false;S._addVid=null;S._addKey=null;S._addTid=null;
+  {const _cp=document.getElementById('med-courier-paid');if(_cp)_cp.value='';}   // a payment amount must never carry over from the previous courier booking
     {const _sb=document.getElementById('add-submit'),_bb=document.getElementById('add-book-btn');   // medicine Courier/Appointment modes used to leave these disabled for the NEXT form
      if(!window.__addLbl)window.__addLbl={s:_sb&&_sb.textContent,b:_bb&&_bb.textContent};
      if(_sb){_sb.disabled=false;_sb.style.opacity='1';_sb.textContent=window.__addLbl.s;}
@@ -483,7 +484,7 @@ async function submitAdd(){
       S.tasks.push(ft);
       shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,
         ft.name,ft.mobile,ft.detail,ft.status,
-        'Both','',ft.linkedVisit,0,'','','No',0,'']);
+        'Both','',ft.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)ft.rowIdx=r.rowIdx});
     }
   } else if(type==='inquiry'){
     // Push to local S.inquiries immediately
@@ -507,7 +508,7 @@ async function submitAdd(){
       cbTask._session=true;S.tasks.push(cbTask);
       shAppend(CFG.TABS.t,[cbTask.id,cbTask.createdAt,cbTask.due,cbTask.type,
         cbTask.name,cbTask.mobile,cbTask.detail,cbTask.status,
-        'Both','',cbTask.linkedVisit,0,'','','No',0,'']);
+        'Both','',cbTask.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)cbTask.rowIdx=r.rowIdx});
       haptic();
       toast(`✅ Inquiry logged — callback set for tomorrow · ${first}`);
     } else {
@@ -524,6 +525,7 @@ async function submitAdd(){
 }
 
 function submitAddAsBooking(){
+  S._pendingBkSrc=(S.addType==='medicine')?'Medicine':'';   // the next booking form is a MEDICINE collection
   const first=document.getElementById('a-first').value.trim();
   const mob=document.getElementById('a-mob').value.trim();
   if(!first){

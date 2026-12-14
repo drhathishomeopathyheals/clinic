@@ -205,6 +205,7 @@ async function confirmCourier(){
   const med=(document.getElementById('a-med')?.value||'').trim();
   const addr=(document.getElementById('med-courier-addr')?.value||'').trim();
   const dispatchDate=(document.getElementById('med-courier-date')?.value)||todayStr(1);
+  const paid=parseInt(String(document.getElementById('med-courier-paid')?.value||'').replace(/[^\d]/g,''))||0;   // payment already received for the medicine (0 = still to collect)
 
   const showAErr=(msg,focusId)=>{
     const e=document.getElementById('a-err');
@@ -223,8 +224,14 @@ async function confirmCourier(){
 
   // 1) the dispatch appointment — checked: if it cannot be saved, NOTHING is recorded and the form stays open
   const row=[aid,bookedAt,first,last,mob,addr,dispatchDate,'11:00',reason,'Clinic','Booked','','No','',S.addSrc];   // 15 columns, same layout as a normal booking (a missing ConfirmationHistory cell used to shift CheckedIn/LinkedVisit/Source one column left)
-  const _cdLedger=[aid,bookedAt,first,last,mob,med||'prescription','Courier','',`Courier to: ${addr} · dispatch ${dispatchDate}`];
-  const _cdTask=[S._cdTid||uid(),nowTs(),todayStr(0),'Confirmation call',(first+(last?' '+last:'')).trim(),mob,`Courier dispatch on ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr}`,'Pending','Both',aid,'',0,'','','No',0,''];
+  // ledger row: H = amount received, J = when it was confirmed, K = status. (The courier's own charge is never recorded: the patient pays it directly.)
+  const _cdLedger=[aid,bookedAt,first,last,mob,med||'prescription','Courier',paid||'',`Courier to: ${addr} · dispatch ${dispatchDate}`,paid?bookedAt:'',paid?'Received':'To collect'];
+  // ONE task: due the day before dispatch (or today if that has passed), stays visible until resolved
+  const _pd=new Date(dispatchDate+'T00:00:00');_pd.setDate(_pd.getDate()-1);
+  const _pds=_pd.getFullYear()+'-'+String(_pd.getMonth()+1).padStart(2,'0')+'-'+String(_pd.getDate()).padStart(2,'0');
+  const _cdDue=_pds>todayStr(0)?_pds:todayStr(0);
+  const _cdDetail=`Dispatch ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr} · ${paid?'payment ₹'+paid.toLocaleString('en-IN')+' received':'payment to be collected before dispatch'}`;
+  const _cdTask=[S._cdTid||uid(),nowTs(),_cdDue,'Courier payment',(first+(last?' '+last:'')).trim(),mob,_cdDetail,'Pending','Both',aid,'',0,'','','No',0,''];
   const _ar=await shAppend(CFG.TABS.a,row,{follow:[{tab:CFG.TABS.m,row:_cdLedger},{tab:CFG.TABS.t,row:_cdTask}]});
   if(!_ar||!_ar.success){hideSpinner();showAErr('⚠️ Could not save the courier booking — check your connection and tap again',null);return;}
   S._cdAid=null;S._cdKey=null;S._cdTid=null;
@@ -234,12 +241,13 @@ async function confirmCourier(){
   // 2) the medicine ledger — every courier dispatch is recorded in MedicineCollection (CollectedBy = Courier).
   //    Ledger rows are not clinic visits: loadAll() skips CollectedBy=Courier, so analytics are unaffected.
   const _lr=await shAppend(CFG.TABS.m,_cdLedger);
+  (S.courierPay=S.courierPay||[]).push({id:aid,rowIdx:(_lr&&_lr.rowIdx)||0,first,last,mobile:mob,med:med||'prescription',amount:paid,notes:_cdLedger[8],paidOn:paid?bookedAt:'',ts:bookedAt,status:paid?'Received':'To collect'});
 
   // 3) reminder task for dispatch day
   const task={
-    _session:true,id:_cdTask[0],rowIdx:0,createdAt:_cdTask[1],due:todayStr(0),
-    type:'Confirmation call',name:(first+(last?' '+last:'')).trim(),mobile:mob,
-    detail:`Courier dispatch on ${fmtDateSh(dispatchDate)}: ${med||'prescription'} → ${addr}`,
+    _session:true,id:_cdTask[0],rowIdx:0,createdAt:_cdTask[1],due:_cdTask[2],
+    type:'Courier payment',name:(first+(last?' '+last:'')).trim(),mobile:mob,
+    detail:_cdDetail,
     status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',
     carriedOver:false,daysOverdue:0,calledAt:''
   };
@@ -247,7 +255,7 @@ async function confirmCourier(){
   shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)task.rowIdx=r.rowIdx;});
 
   haptic();
-  toast((_lr&&_lr.success)?`✅ Courier booked — ${first} · dispatch ${fmtDateSh(dispatchDate)}`:`⚠️ Courier booked, but the medicine-ledger entry was NOT saved — tell the admin`,4200);
+  toast((_lr&&_lr.success)?`✅ Courier booked — ${first} · dispatch ${fmtDateSh(dispatchDate)}${paid?' · ₹'+paid.toLocaleString('en-IN')+' payment recorded':' · payment to be collected'}`:`⚠️ Courier booked, but the medicine-ledger entry was NOT saved — tell the admin`,4200);
   goBack();
   setTimeout(()=>renderAll(),100);
 }
