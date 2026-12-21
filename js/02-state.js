@@ -65,9 +65,11 @@ function chkRpt(){
   if(!rpt)return;
   if(mob.length===10&&S.patients.some(p=>p.mobile===mob)){
     rpt.style.display='block';
-    // Auto-fill patient data
+    // Auto-fill patient data - only when ONE person uses this number; a family number must not load whoever came last
     const matches=S.patients.filter(p=>p.mobile===mob);
-    if(matches.length)fillAddPatient(mob);
+    const who=new Set(matches.map(p=>pNameKey(p)));
+    if(who.size<=1){rpt.textContent='⚠️ This mobile has visited before — repeat patient';if(matches.length)fillAddPatient(mob,matches[0].id);}
+    else rpt.textContent='⚠️ This number is used by '+who.size+' people — type the name, or pick one in the search above';
   } else {
     rpt.style.display='none';
   }

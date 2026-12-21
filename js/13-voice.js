@@ -217,7 +217,7 @@ async function processVoice(raw){
       vcShow(`Booking <strong>${first} ${last}</strong> at <strong>${slotLabel}</strong>…`,'');
       setTimeout(()=>{
         openApptBooking(date,'');
-        setTimeout(()=>fillBookPatient(mobile,date),80);
+        setTimeout(()=>fillBookPatient(mobile,date,fuPidOf(mobile,first+' '+last)),80);
         setTimeout(()=>{
           const btns = document.querySelectorAll('#bk-m button,#bk-e button');
           btns.forEach(b=>{ if(b.dataset&&b.dataset.slot===slot) b.click(); });
@@ -311,7 +311,7 @@ async function processVoice(raw){
             fn:()=>{
               vcShow(`Booking…`,'');
               openApptBooking(date,'');
-              setTimeout(()=>fillBookPatient(pt.mobile,date),80);
+              setTimeout(()=>fillBookPatient(pt.mobile,date,pt.id),80);
               setTimeout(()=>{
                 const btns = document.querySelectorAll('#bk-m button,#bk-e button');
                 btns.forEach(b=>{ if(b.dataset&&b.dataset.slot===slot) b.click(); });
@@ -463,9 +463,8 @@ function processVoiceFallback(raw){
 
   
 
-  if(/\b(whatsapp|wa|send.*message|remind.*via|send.*reminder|reminder.*to|review.*request|wish.*birthday|birthday.*wish|eod|end.of.day)\b/i.test(t)){
+  if(/\b(whatsapp|wa|send.*message|remind.*via|send.*reminder|reminder.*to|review.*request|eod|end.of.day)\b/i.test(t)){
     if(/review/i.test(t)){intentWAReview(extractName(t.replace(/send|review|request|ask|for|to|whatsapp|wa/gi,'')));return;}
-    if(/birthday|wish/i.test(t)){intentWABirthday(extractName(t.replace(/send|birthday|wish|happy|whatsapp|wa/gi,'')));return;}
     if(/eod|end of day|day.*report/i.test(t)){intentWAEOD();return;}
     intentWAReminder(extractName(t.replace(/send|reminder|whatsapp|wa|message|to|for|appointment|remind/gi,'')));return;
   }
@@ -711,10 +710,10 @@ function intentBook(name, date, slot){
     const p = matches[0];
     const slotLabel = slot ? (CFG.SL[slot]||slot) : 'a slot';
     vcShow(`Booking <strong>${p.first} ${p.last}</strong>${slot?' at '+slotLabel:''}.`,'',
-      [{label:'Open booking', fn:()=>{openApptBooking(date||todayStr(1),'');setTimeout(()=>fillBookPatient(p.mobile,date||todayStr(1)),60);closeVoice();}}]);
+      [{label:'Open booking', fn:()=>{openApptBooking(date||todayStr(1),'');setTimeout(()=>fillBookPatient(p.mobile,date||todayStr(1),p.id),60);closeVoice();}}]);
   } else if(matches.length>1){
     vcShowChoices(`${matches.length} patients named "${name}" — which one?`, matches.slice(0,3),
-      p=>{openApptBooking(date||todayStr(1),'');setTimeout(()=>fillBookPatient(p.mobile,date||todayStr(1)),60);closeVoice();});
+      p=>{openApptBooking(date||todayStr(1),'');setTimeout(()=>fillBookPatient(p.mobile,date||todayStr(1),p.id),60);closeVoice();});
   } else {
     openApptBooking(date||todayStr(1),''); closeVoice();
   }
@@ -773,18 +772,6 @@ function intentWAReview(name){
     const msg = `Hi ${p.first}! Hope you're feeling better. We'd really appreciate a quick review — it helps others find us! 🙏\n👉 ${CFG.REVIEW}`;
     vcShow(`Send Google review request to <strong>${p.first}</strong>?`,'',
       [{label:'⭐ Open WhatsApp', fn:()=>{window.open(waLink(p.mobile,msg),'_blank');closeVoice();}}]);
-  } else {
-    vcShow('Patient not found.','');
-  }
-}
-
-function intentWABirthday(name){
-  const matches = findPatientsByName(name);
-  if(matches.length===1){
-    const p = matches[0];
-    const msg = `Happy Birthday ${p.first}! 🎂 Wishing you great health and happiness. With warm wishes from ${CFG.NAME}. 🌿`;
-    vcShow(`Send birthday wish to <strong>${p.first}</strong>?`,'',
-      [{label:'🎂 Open WhatsApp', fn:()=>{window.open(waLink(p.mobile,msg),'_blank');closeVoice();}}]);
   } else {
     vcShow('Patient not found.','');
   }

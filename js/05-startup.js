@@ -10,21 +10,25 @@ async function loadAll(){
   }catch(e){}
   if(S.demoMode)return;
   try{
-    const[cr,ar,tr,ir]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i)]);
+    // the medicine tab is read TOGETHER with the others, so the screen is never shown half-loaded (medicine-only patients missing for a moment)
+    const[cr,ar,tr,ir,mr0]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i),shRead(CFG.TABS.m)]);
     // a save started/finished while we were reading -> this snapshot may be stale: discard it and retry shortly
     if(window.__pendingWrites>0||window.__lastWriteAt>_started){setTimeout(()=>window.loadAll(),3000);return false;}
+    // the medicine tab is handled on its own: if it could not be read, what is on screen stays (below) - it never blocks the other tabs
+    const medFailed=window.__failedTabs.has(CFG.TABS.m);window.__failedTabs.delete(CFG.TABS.m);
     // some tab could not be read at all: keep what is on screen, never wipe it because of a network hiccup
     if(window.__failedTabs.size)return false;
     
     {   // cr: a successful read that returned nothing means the sheet is EMPTY, so the screen is cleared
       // Remember any patients added this session not yet in sheet
       const sessionPts=S.patients.filter(p=>p._session);
+      var prevMed=(S.patients||[]).filter(p=>p.tab===CFG.TABS.m&&!p._session);                 // kept if the medicine tab cannot be read this time
       S.patients=cr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])).map(({r,j})=>({
         id:r[0],rowIdx:j+1,tab:CFG.TABS.c,ts:_T(r[1]),
         first:_T(r[2]),last:_T(r[3]),mobile:String(r[4]||''),location:_T(r[5]),
         ptype:r[6]||'New Patient',complaint:_T(r[7]),notes:_T(r[8]),
         status:(r[9]||'Waiting').trim(),doctorNote:_T(r[10]),amount:r[11]||'',
-        followup:r[12]||'',isAppt:r[14]==='Yes',apptTime:(()=>{const v=normTime(r[15]);const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:normDate(r[17]),
+        followup:fuNorm(r[12]),isAppt:r[14]==='Yes',apptTime:(()=>{const v=normTime(r[15]);const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:normDate(r[17]),
         source:_T(r[16]),time:fmtTime(r[1]),type:'Consultation',
         paymentCollected:(r[9]||'').trim()==='Checked Out'||(r[9]||'').trim()==='Done'&&!!(r[11]&&r[11]!='')
       }));
@@ -92,8 +96,13 @@ async function loadAll(){
     }
     // Load medicine collection
     try{
-      const mr=await shRead(CFG.TABS.m);
-      if(mr.length>1){
+      const mr=mr0;
+      if(medFailed){                                                  // could not read it: keep the medicine entries and courier payments already on screen, and try again shortly (a few times)
+        S.patients.push(...(prevMed||[]).filter(m=>!_conv.has(String(m.mobile)+'|'+m.ts)));
+        window.__medRetry=(window.__medRetry||0)+1;
+        if(window.__medRetry<=3&&((prevMed||[]).length||(S.courierPay||[]).length))setTimeout(()=>window.loadAll(),5000);
+      } else if(mr.length>1){
+        window.__medRetry=0;
         // Courier dispatches are not clinic visits, but the payment the patient made for the couriered medicine IS clinic revenue
         S.courierPay=mr.map((r,j)=>({r,j})).filter(({r})=>r[0]&&!_isHdr(r[0])&&r[6]==='Courier').map(({r,j})=>{
           const amount=parseInt(r[7])||0,note=_T(r[8]),k=_T(r[10]);
@@ -108,21 +117,20 @@ async function loadAll(){
           tab:CFG.TABS.m,status:(r[7]===''||r[7]==null)?'Waiting':'Done',rowIdx:j+1
         }));
         S.patients.push(...medRows.filter(m=>!_conv.has(String(m.mobile)+'|'+m.ts)));
-      }
+      } else { S.courierPay=[]; window.__medRetry=0; }
     }catch(e){}
     // Load patients master tab if available
     try{
       const pr=await shRead(CFG.TABS.p);
       if(window.masterLoad&&(pr.length>1||!window.__failedTabs.has(CFG.TABS.p)))masterLoad(pr);      // keep the Patients tab rows in memory so every update can MERGE with them
       if(pr.length>1){
-        // Merge DOB and location data from Patients tab into S.patients
+        // Merge location data from Patients tab into S.patients
         const mobMap={};
         pr.filter(r=>r[0]&&r[0]!=='Mobile').forEach(r=>{
-          mobMap[r[0]]={dob:normDate(r[7]),location:_T(r[3])};
+          mobMap[r[0]]={location:_T(r[3])};
         });
         S.patients.forEach(p=>{
           if(mobMap[p.mobile]){
-            if(!p.dob&&mobMap[p.mobile].dob) p.dob=mobMap[p.mobile].dob;
             if(!p.location&&mobMap[p.mobile].location) p.location=mobMap[p.mobile].location;
           }
         });

@@ -118,9 +118,6 @@ function showAddForm(type,prefillMob='',isFollowup=false){
     const el=document.getElementById(id);
     if(el){el.value='';el.readOnly=false;el.style.opacity='1';}
   });
-  // Clear DOB field
-  const _dobEl=document.getElementById('a-dob');
-  if(_dobEl){_dobEl.value='';_dobEl.readOnly=false;_dobEl.style.opacity='1';}
   const errEl=document.getElementById('a-err');if(errEl)errEl.style.display='none';
   const srchEl=document.getElementById('add-pt-srch');if(srchEl)srchEl.value='';
   const srchRes=document.getElementById('add-pt-results');if(srchRes)srchRes.innerHTML='';
@@ -160,7 +157,7 @@ function showAddForm(type,prefillMob='',isFollowup=false){
         note=document.createElement('div');
         note.id='med-new-pt-note';
         note.style.cssText='background:var(--bluel);border:1px solid var(--bluem);border-radius:var(--r);padding:10px 12px;font-size:12px;color:var(--blue);margin-bottom:12px';
-        note.innerHTML='<strong>New patient?</strong> Fill name, mobile, DOB and source below — details saved permanently to database for future visits.';
+        note.innerHTML='<strong>New patient?</strong> Fill name, mobile and source below — details saved permanently to database for future visits.';
         const ptSearch=document.getElementById('add-pt-search-wrap');
         if(ptSearch)ptSearch.insertAdjacentElement('afterend',note);
       } else {
@@ -264,25 +261,27 @@ function searchAddPatient(q){
     const name=(p.first+' '+p.last).toLowerCase();
     return mob.includes(q)||name.includes(q);
   });
-  // Deduplicate by mobile, keep most recent
+  // one entry per PERSON (people can share a mobile number), keeping the most recent visit of each
   const seen={};const unique=[];
-  hits.forEach(p=>{if(!seen[p.mobile]){seen[p.mobile]=true;unique.push(p);}});
+  hits.forEach(p=>{const k=(p.mobile||'')+'|'+pNameKey(p);if(!seen[k]){seen[k]=true;unique.push(p);}});
   if(!unique.length){res.innerHTML='<div class="pt-sr-row" style="color:var(--texts)">No matches found</div>';return;}
   res.innerHTML=unique.slice(0,5).map(p=>`
-    <div class="pt-sr-row" onclick="fillAddPatient('${p.mobile}')">
-      <div class="pt-sr-name">${p.first} ${p.last}</div>
-      <div class="pt-sr-det">${p.mobile} · ${p.location||'—'} · Last: ${(p.ts||'').split(',')[0]}</div>
+    <div class="pt-sr-row" onclick="fillAddPatient('${jsq(p.mobile)}','${jsq(p.id)}')">
+      <div class="pt-sr-name">${escH(p.first)} ${escH(p.last)}</div>
+      <div class="pt-sr-det">${p.mobile} · ${escH(p.location||'—')} · Last: ${(p.ts||'').split(',')[0]}</div>
     </div>`).join('');
 }
 
-function fillAddPatient(mobile){
-  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts))[0];
+function fillAddPatient(mobile,pid){
+  // the person who was tapped (not just "whoever last used this mobile number")
+  const _base=pid?S.patients.find(x=>x.id===pid):null;
+  const _same=x=>_base?(String(x.mobile||'')===String(_base.mobile||'')&&pNameKey(x)===pNameKey(_base)):x.mobile===mobile;
+  const p=S.patients.filter(_same).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts))[0];
   if(!p)return;
   document.getElementById('a-first').value=p.first||'';
   document.getElementById('a-last').value=p.last||'';
   document.getElementById('a-mob').value=p.mobile||'';
   const locEl=document.getElementById('a-loc');if(locEl)locEl.value=p.location||'';
-  const dobEl=document.getElementById('a-dob');if(dobEl){dobEl.value=p.dob||'';dobEl._keepVal=true;}
 
   if(S.addType==='medicine'){
     // For medicine, unlock all fields by default for new patient entry
@@ -291,7 +290,6 @@ function fillAddPatient(mobile){
       if(el){el.readOnly=false;el.style.opacity='1';}
     });
     const srcWrap=document.querySelector('.fg:has(#a-src)');if(srcWrap)srcWrap.style.display='none';
-    const dobWrap=document.getElementById('ag-dob');if(dobWrap)dobWrap.style.display='none';
     const note=document.getElementById('med-new-pt-note');if(note)note.style.display='none';
     // Lock name/mobile/location — already confirmed via search
     ['a-first','a-last','a-mob','a-loc'].forEach(id=>{
@@ -301,7 +299,7 @@ function fillAddPatient(mobile){
     // Note: for NEW medicine patients (no search result), fields stay editable
     // Locking only happens inside searchAddPatient when a patient IS selected
     // Show compact patient summary banner
-    const visits=S.patients.filter(x=>x.mobile===mobile);
+    const visits=S.patients.filter(_same);
     const visitNum=visits.length;
     const lastDate=(visits[0]?.ts||'').split(',')[0];
     let banner=document.getElementById('med-pt-banner');
@@ -313,7 +311,7 @@ function fillAddPatient(mobile){
       if(ptSearch)ptSearch.insertAdjacentElement('afterend',banner);
     }
     banner.style.display='block';
-    banner.innerHTML=`<strong>${p.first} ${p.last}</strong> · ${p.mobile}${p.location?' · '+p.location:''}<br><span style="color:var(--texts)">${visitNum} visit${visitNum>1?'s':''} · Last: ${lastDate}</span>`;
+    banner.innerHTML=`<strong>${escH(p.first)} ${escH(p.last)}</strong> · ${p.mobile}${p.location?' · '+p.location:''}<br><span style="color:var(--texts)">${visitNum} visit${visitNum>1?'s':''} · Last: ${lastDate}</span>`;
     // Auto-fill medicine field from last complaint
     const medEl=document.getElementById('a-med');
     const lastComplaint=visits[0]?.complaint||'';
@@ -326,12 +324,14 @@ function fillAddPatient(mobile){
     const srcWrap=document.querySelector('.fg:has(#a-src)');if(srcWrap)srcWrap.style.display='none';
 
     // Get all visits for this patient, sorted newest first
-    const allVisits=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
+    const allVisits=S.patients.filter(_same).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
     const lastVisit=allVisits[0];
     const visitCount=allVisits.length;
     const lastDate=(lastVisit?.ts||'').split(',')[0];
     const lastComplaint=lastVisit?.complaint||'';
     const lastDrNote=lastVisit?.doctorNote||'';
+    const lastNotes=(lastVisit&&lastVisit.type!=='Inquiry'?lastVisit.notes:'')||'';
+    const _nEl=document.getElementById('a-notes');if(_nEl){_nEl.dataset.last=lastNotes;_nEl.placeholder=lastNotes?('Last given: '+lastNotes):'e.g. AA 200, His 30 — what the patient was last given';}
 
     // Always fill complaint from last visit (for BOTH follow-up and new complaint)
     // For follow-up: fill as-is (patient continuing same issue)
@@ -358,9 +358,10 @@ function fillAddPatient(mobile){
     ptBanner.style.display='block';
     ptBanner.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div>
-        <strong>${p.first} ${p.last}</strong> · ${p.mobile}${p.location?' · '+p.location:''}
+        <strong>${escH(p.first)} ${escH(p.last)}</strong> · ${p.mobile}${p.location?' · '+p.location:''}
         <div style="color:var(--texts);margin-top:2px">${visitCount} visit${visitCount!==1?'s':''} · Last: ${lastDate}</div>
         ${lastComplaint?`<div style="color:var(--text);margin-top:3px;font-style:italic">Last complaint: ${lastComplaint}</div>`:''}
+        ${lastNotes?`<div style="color:var(--text);margin-top:3px">💊 Last medicines given: ${lastNotes.substring(0,120)}${lastNotes.length>120?'…':''}</div>`:''}
         ${lastDrNote?`<div style="color:var(--blue);margin-top:2px;font-size:11px">Dr note: ${lastDrNote.substring(0,80)}${lastDrNote.length>80?'…':''}</div>`:''}
       </div>
       <span class="badge b-blue" style="flex-shrink:0;margin-left:8px">↩ Returning</span>
@@ -373,7 +374,7 @@ function fillAddPatient(mobile){
   }
   document.getElementById('add-pt-results').innerHTML='';
   document.getElementById('add-pt-srch').value=p.first+' '+p.last;
-  const _vCount=S.patients.filter(x=>x.mobile===mobile).length;
+  const _vCount=S.patients.filter(_same).length;
   toast(`✓ ${p.first}'s details loaded — ${_vCount} previous visit${_vCount!==1?'s':''}`);
 }
 
@@ -383,7 +384,7 @@ async function submitAdd(){
   const last=document.getElementById('a-last').value.trim();
   const mob=document.getElementById('a-mob').value.trim();
   const loc=document.getElementById('a-loc').value.trim();
-  const dob=document.getElementById('a-dob')?.value||'';
+  const dob='';                                      // date of birth is no longer collected
   const complaint=document.getElementById('a-cc').value.trim()||
     document.getElementById('a-q').value.trim()||
     document.getElementById('a-med').value.trim();
@@ -477,19 +478,7 @@ async function submitAdd(){
     // Sync to Patients master tab
     syncPatientRow({mobile:mob,first,last,location:loc,complaint,ts,dob});
     calcRepeat();goBack();setTimeout(()=>renderAll(),100);
-    // Follow-up: create task
-    if(S.isFollowup&&mob){
-      const ft={id:uid(),createdAt:nowTs(),due:todayStr(14),
-        type:'Follow-up call',name:`${first} ${last||''}`.trim(),
-        mobile:mob,detail:`Follow-up after: ${complaint}`,
-        status:'Pending',linkedAppt:'',linkedVisit:vid,
-        retryCount:0,actionHistory:'',resolvedAt:'',
-        carriedOver:false,daysOverdue:0,calledAt:''};
-      S.tasks.push(ft);
-      shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,
-        ft.name,ft.mobile,ft.detail,ft.status,
-        'Both','',ft.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)ft.rowIdx=r.rowIdx});
-    }
+    // (no automatic 14-day reminder any more: a follow-up reminder exists only when the doctor picks a date at checkout, or sets one from the patient card)
   } else if(type==='inquiry'){
     // Push to local S.inquiries immediately
     if(!S.inquiries) S.inquiries=[];
@@ -542,7 +531,7 @@ function submitAddAsBooking(){
   const last=document.getElementById('a-last')?.value.trim()||'';
   const loc=document.getElementById('a-loc')?.value.trim()||'';
   const complaint=(document.getElementById('a-cc')?.value.trim()||document.getElementById('a-q')?.value.trim()||'');
-  const dob=document.getElementById('a-dob')?.value||'';
+  const dob='';
   // Medicine form: the "Ongoing Treatment / Medicine" box (a-med) was never read, so Reason came out blank
   const med=(document.getElementById('a-med')?.value||'').trim();
   const isMed=S.addType==='medicine';
@@ -553,7 +542,7 @@ function submitAddAsBooking(){
   setTimeout(()=>{
     if(mob){
       // Try existing patient first (fills from DB)
-      fillBookPatient(mob,todayStr(1));
+      fillBookPatient(mob,todayStr(1),fuPidOf(mob,first+' '+(typeof last!=='undefined'?last:'')));
       // After fillBookPatient, also fill reason if it came from inquiry form
       setTimeout(()=>{
         const br=document.getElementById('bk-reason');

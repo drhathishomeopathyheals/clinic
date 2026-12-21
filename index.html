@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#C0392B">
   <title>Dr. Hathi's Homeopathy Heals</title>
-  <link rel="stylesheet" href="css/style.css?v=20261214-0520">
+  <link rel="stylesheet" href="css/style.css?v=20261221-2241">
 </head>
 
 <body>
@@ -146,8 +146,7 @@
         <option value="">— How did they find us? —</option>
       </select>
     </div>
-    <div class="fg" id="ag-dob"><label class="fl">Date of birth <span style="color:var(--texts);font-weight:400">(optional — for birthday reminders)</span></label><input class="fi" id="a-dob" type="date" style="color-scheme:light"></div>
-    <div class="fg"><label class="fl">Notes</label><textarea class="fi" id="a-notes" placeholder="Any extra details…"></textarea></div>
+    <div class="fg"><label class="fl" id="a-notes-lbl">Medicines given <span style="color:var(--texts);font-weight:400">(last ones)</span></label><textarea class="fi" id="a-notes" placeholder="e.g. AA 200, His 30 — what the patient was last given"></textarea></div>
     <div id="a-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
     <div id="a-rpt" class="alert al-a" style="display:none">⚠️ This mobile has visited before — repeat patient</div>
     <div id="a-sav" class="alert al-b" style="display:none">Saving…</div>
@@ -196,15 +195,7 @@
         <button class="to" data-v="none" onclick="selTg(this);document.getElementById('um-fu-wrap').style.display='none'">Not needed</button>
       </div>
       <div id="um-fu-wrap">
-        <select class="fi" id="um-fu" style="margin-bottom:12px">
-          <option value="">Select follow-up period</option>
-          <option value="3">3 days</option>
-          <option value="7">1 week</option>
-          <option value="14">2 weeks</option>
-          <option value="30">1 month</option>
-          <option value="60">2 months</option>
-          <option value="90">3 months</option>
-        </select>
+        <input class="fi" id="um-fu-date" type="date" style="margin-bottom:6px;color-scheme:light"><div style="font-size:12px;color:var(--texts);margin-bottom:12px">Pick the date the patient should come back. A reminder call is set for the day before; no appointment slot is blocked.</div>
       </div>
 
       <!-- Step 3: Doctor note -->
@@ -271,7 +262,6 @@
       <div class="fg"><label class="fl">Surname</label><input class="fi" id="edit-last" type="text"></div>
       <div class="fg"><label class="fl">Mobile</label><input class="fi" id="edit-mob" type="tel" maxlength="10"></div>
       <div class="fg"><label class="fl">Location</label><input class="fi" id="edit-loc" type="text"></div>
-      <div class="fg"><label class="fl">Date of birth</label><input class="fi" id="edit-dob" type="date" style="color-scheme:light"></div>
       <div id="edit-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
       <button class="btn bgrs bfl" style="padding:14px" onclick="saveEdit()">Save changes</button>
       <button class="btn bo bfl" onclick="closeM('edit-mov')" style="margin-top:8px">Cancel</button>
@@ -368,24 +358,25 @@
     </div>
   </div>
 </div>
-<script src="js/01-config.js?v=20261214-0520"></script>
-<script src="js/02-state.js?v=20261214-0520"></script>
-<script src="js/03-api.js?v=20261214-0520"></script>
-<script src="js/04-helpers.js?v=20261214-0520"></script>
-<script src="js/05-startup.js?v=20261214-0520"></script>
-<script src="js/06-home.js?v=20261214-0520"></script>
-<script src="js/07-queue.js?v=20261214-0520"></script>
-<script src="js/08-appointments.js?v=20261214-0520"></script>
-<script src="js/09-briefing.js?v=20261214-0520"></script>
-<script src="js/10-analytics.js?v=20261214-0520"></script>
-<script src="js/11-fitness.js?v=20261214-0520"></script>
-<script src="js/12-search.js?v=20261214-0520"></script>
-<script src="js/13-voice.js?v=20261214-0520"></script>
-<script src="js/14-safety.js?v=20261214-0520"></script>
-<script src="js/15-outbox.js?v=20261214-0520"></script>
-<script src="js/16-pin.js?v=20261214-0520"></script>
-<script src="js/17-courier.js?v=20261214-0520"></script>
-<script src="js/18-patients.js?v=20261214-0520"></script>
+<script src="js/01-config.js?v=20261221-2241"></script>
+<script src="js/02-state.js?v=20261221-2241"></script>
+<script src="js/03-api.js?v=20261221-2241"></script>
+<script src="js/04-helpers.js?v=20261221-2241"></script>
+<script src="js/05-startup.js?v=20261221-2241"></script>
+<script src="js/06-home.js?v=20261221-2241"></script>
+<script src="js/07-queue.js?v=20261221-2241"></script>
+<script src="js/08-appointments.js?v=20261221-2241"></script>
+<script src="js/09-briefing.js?v=20261221-2241"></script>
+<script src="js/10-analytics.js?v=20261221-2241"></script>
+<script src="js/11-fitness.js?v=20261221-2241"></script>
+<script src="js/12-search.js?v=20261221-2241"></script>
+<script src="js/13-voice.js?v=20261221-2241"></script>
+<script src="js/14-safety.js?v=20261221-2241"></script>
+<script src="js/15-outbox.js?v=20261221-2241"></script>
+<script src="js/16-pin.js?v=20261221-2241"></script>
+<script src="js/17-courier.js?v=20261221-2241"></script>
+<script src="js/18-patients.js?v=20261221-2241"></script>
+<script src="js/19-followup.js?v=20261221-2241"></script>
 <script>
 // ── Bootstrap ────────────────────────────────────────────────
 checkDesktop();

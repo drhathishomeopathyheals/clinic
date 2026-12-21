@@ -117,18 +117,20 @@ function searchBookPatient(q, date){
     const name=(p.first+' '+p.last).toLowerCase();
     return mob.includes(q)||name.includes(q);
   });
-  const seen={};const unique=[];
-  hits.forEach(p=>{if(!seen[p.mobile]){seen[p.mobile]=true;unique.push(p);}});
+  const seen={};const unique=[];        // one entry per PERSON: people can share a mobile number
+  hits.forEach(p=>{const k=(p.mobile||'')+'|'+pNameKey(p);if(!seen[k]){seen[k]=true;unique.push(p);}});
   if(!unique.length){res.innerHTML='<div class="pt-sr-row" style="color:var(--texts)">No matches</div>';return;}
   res.innerHTML=unique.slice(0,5).map(p=>`
-    <div class="pt-sr-row" onclick="fillBookPatient('${p.mobile}','${date}')">
-      <div class="pt-sr-name">${p.first} ${p.last}</div>
-      <div class="pt-sr-det">${p.mobile} · ${p.location||'—'} · Last: ${(p.ts||'').split(',')[0]}</div>
+    <div class="pt-sr-row" onclick="fillBookPatient('${jsq(p.mobile)}','${date}','${jsq(p.id)}')">
+      <div class="pt-sr-name">${escH(p.first)} ${escH(p.last)}</div>
+      <div class="pt-sr-det">${p.mobile} · ${escH(p.location||'—')} · Last: ${(p.ts||'').split(',')[0]}</div>
     </div>`).join('');
 }
 
-function fillBookPatient(mobile, date){
-  const p=S.patients.filter(x=>x.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts))[0];
+function fillBookPatient(mobile, date, pid){
+  const _base=pid?S.patients.find(x=>x.id===pid):null;
+  const _same=x=>_base?(String(x.mobile||'')===String(_base.mobile||'')&&pNameKey(x)===pNameKey(_base)):x.mobile===mobile;
+  const p=S.patients.filter(_same).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts))[0];
   if(!p)return;
   document.getElementById('bk-first').value=p.first||'';
   document.getElementById('bk-last').value=p.last||'';
@@ -142,7 +144,7 @@ function fillBookPatient(mobile, date){
   const reas=document.getElementById('bk-reason');
   const suggWrap=document.getElementById('bk-type-sugg');
   if(suggWrap){
-    const visits=S.patients.filter(x=>x.mobile===mobile);
+    const visits=S.patients.filter(_same);
     const isRepeat=visits.length>1;
     suggWrap.innerHTML=isRepeat
       ?`<div class="alert al-b" style="margin-bottom:8px">Repeat patient · ${visits.length} visits · Last: ${(p.ts||'').split(',')[0]}</div>`

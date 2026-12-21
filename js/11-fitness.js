@@ -269,7 +269,6 @@ function openEditM(pid){
   document.getElementById('edit-last').value=p.last||'';
   document.getElementById('edit-mob').value=p.mobile||'';
   document.getElementById('edit-loc').value=p.location||'';
-  document.getElementById('edit-dob').value=p.dob||'';
   document.getElementById('edit-err').style.display='none';
   document.getElementById('edit-mov').classList.add('on');
   setTimeout(()=>{const sc=document.querySelector('#edit-mov .mcnt');if(sc)sc.scrollTop=0;},30);

@@ -37,6 +37,7 @@ function renderQueue(){
 function queueCard(p,st){
   const sc={Waiting:'b-amber','Call In':'b-blue','In Room':'b-green','Checked Out':'b-grey',Done:'b-grey'}[st]||'b-grey';
   const hint={'Call In':'On the way to you…','In Room':'Currently consulting','Checked Out':'Checked out ✓','Done':'','Waiting':''}[st];
+  const medsHtml=(p.notes&&p.type!=='Inquiry')?`<div class="qc-note" style="color:var(--blue)">💊 ${String(p.notes).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`:'';
   const noteHtml=p.doctorNote?`<div class="qc-note">${p.doctorNote}${p.amount?' · '+fmtRev(p.amount):''}</div>`:'';
   let btn='';
   if(st==='Waiting')btn=`<button class="qc-btn qcb-red" onclick="event.stopPropagation();updateSt('${p.id}','Call In')">Call in →</button>`;
@@ -50,10 +51,10 @@ function queueCard(p,st){
   if(st==='Done'&&p.paymentCollected)btn=`<div style="margin-top:8px"><span class="badge b-green">${fmtRev(p.amount)} ✓ collected</span></div>`;
   return`<div class="qc ${st==='Call In'?'ci':st==='In Room'?'ir':st==='Done'?'dn':''}" onclick="showP360('${p.id}')">
     <div class="qc-top"><div>${p.isAppt&&p.apptTime?p.apptTime?`<span class="badge b-blue" style="margin-bottom:4px;display:inline-flex">📅 ${CFG.SL[p.apptTime]||p.apptTime}</span><br>`:``:''}${p.isRepeat?'<span class="badge b-amber" style="margin-bottom:4px;display:inline-flex">↩ Repeat</span><br>':''}
-    <div class="qc-name">${p.first} ${p.last}</div><div class="qc-meta">${[p.location,p.time].filter(Boolean).join(' · ')}</div></div>
+    <div class="qc-name">${escH(p.first)} ${escH(p.last)}</div><div class="qc-meta">${[p.location,p.time].filter(Boolean).join(' · ')}</div></div>
     <span class="badge ${sc}">${st}</span></div>
     <div class="qc-cc">${p.complaint}</div>
-    ${noteHtml}${hint?`<div class="qc-hint">${hint}</div>`:''}
+    ${medsHtml}${noteHtml}${hint?`<div class="qc-hint">${hint}</div>`:''}
     ${btn}
   </div>`;
 }
@@ -74,7 +75,7 @@ function openUpdateM(pid){
   document.getElementById('um-title').textContent=`${p.first} ${p.last}`;
   document.getElementById('um-note').value=p.doctorNote||'';
   document.getElementById('um-amt').value=p.amount||'';
-  document.getElementById('um-fu').value=p.followup||'';
+  const _fuEl=document.getElementById('um-fu-date');if(_fuEl){_fuEl.min=todayStr(1);const _fd=fuDateOf(p);_fuEl.value=(_fd&&_fd>todayStr(0))?_fd:'';}
   document.getElementById('update-mov').classList.add('on');
   haptic();
   setTimeout(()=>{const sc=document.querySelector('#update-mov .mcnt');if(sc)sc.scrollTop=0;},30);
@@ -86,7 +87,7 @@ async function saveUpdate(){
   const p=S.patients.find(x=>x.id===_uid);if(!p){hideSpinner();return;}
   const note=document.getElementById('um-note').value.trim();
   const amt=document.getElementById('um-amt').value.trim();
-  const fu=document.getElementById('um-fu').value;
+  const fu=(document.getElementById('um-fu-date')?.value||'').trim();
   const payMode=document.querySelector('#tg-pay .to.on')?.dataset.v||'collected';
   const fuMode=document.querySelector('#tg-fu .to.on')?.dataset.v||'needed';
   const umErr=document.getElementById('um-err');
@@ -94,8 +95,12 @@ async function saveUpdate(){
 
   // Warn if follow-up not set and fuMode is "needed"
   if(fuMode==='needed'&&!fu){
-    if(umErr){umErr.textContent='⚠️ Please select a follow-up period or choose Not needed';umErr.style.display='block';}
-    document.getElementById('um-fu')?.focus();return;
+    if(umErr){umErr.textContent='⚠️ Please pick a follow-up date or choose Not needed';umErr.style.display='block';}
+    document.getElementById('um-fu-date')?.focus();hideSpinner();return;
+  }
+  if(fuMode==='needed'&&fu&&fu<=todayStr(0)){
+    if(umErr){umErr.textContent='⚠️ The follow-up date must be tomorrow or later';umErr.style.display='block';}
+    document.getElementById('um-fu-date')?.focus();hideSpinner();return;
   }
   // Warn if payment collected but no amount
   if(payMode==='collected'&&(!amt||parseInt(amt)<=0)){
@@ -144,22 +149,18 @@ async function saveUpdate(){
     const crow=[cid,p.ts,p.first,p.last||'',p.mobile,p.location||'',
       p.type==='Inquiry'?'Inquiry Patient':'Medicine Collection',
       p.complaint||'','','Checked Out',note,amt,p.followup||'',
-      '','','',p.source||'',p.dob||''];
+      '','','',p.source||'',''];
     shAppend(CFG.TABS.c,crow).then(r=>{if(r&&r.rowIdx)p.rowIdx=r.rowIdx;});
     // the visit now lives in Consultations: the in-memory record BECOMES that row (same id), so a refresh never shows it twice
     p.id=cid;p.rowIdx=0;p.tab=CFG.TABS.c;
   }
 
-  // ── Create follow-up task ──
+  // ── Follow-up: the doctor picked a DATE; one reminder call is set for the day before (no appointment slot is blocked) ──
+  try{fuStale(p,'Done')}catch(e){}   // and any reminder another phone created a moment ago (compared with this screen AFTER the read, so the one being created now is never touched)
+  fuOpenTasks(p).forEach(t=>fuClose(t,'Done'));      // any older reminder for this patient is no longer needed: they have just been seen
   if(fu&&fuMode==='needed'){
-    const days=parseInt(fu);
-    const ft={id:uid(),createdAt:nowTs(),due:todayStr(days-2),type:'Follow-up call',
-      name:`${p.first} ${p.last}`,mobile:p.mobile,
-      detail:`${fu}-day follow-up after: ${p.complaint}`,
-      status:'Pending',linkedAppt:'',linkedVisit:p.id,
-      retryCount:0,_session:true,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
-    S.tasks.push(ft);
-    shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,ft.name,ft.mobile,ft.detail,ft.status,'Both','',ft.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)ft.rowIdx=r.rowIdx});
+    const ft=fuMakeTask(p,fu);
+    if(!ft)setTimeout(()=>toast('📅 Follow-up date saved — no mobile number, so no reminder call was created',4200),900);
     // Google review nudge for meaningful visits
     if((parseInt(amt)||0)>=300&&p.mobile){
       const rt={id:uid(),createdAt:nowTs(),due:todayStr(CFG.FOLLOWUP_DEFAULT_DAYS*2),type:'Google Review',
@@ -214,18 +215,3 @@ async function dismissFu(pid){
   renderAll();
 }
 
-async function setFollowUp(pid,fu){return quickSetFu(pid,fu);}
-
-
-async function quickSetFu(pid,fu){
-  toast('Saving follow-up…');
-  if(!fu)return;
-  const p=S.patients.find(x=>x.id===pid);if(!p)return;
-  p.followup=fu;
-  if(p.rowIdx)await shPut(p.tab,`M${p.rowIdx}`,fu);
-  const days=parseInt(fu);
-  const ft={id:uid(),createdAt:nowTs(),due:todayStr(days-2),type:'Follow-up call',name:`${p.first} ${p.last}`,mobile:p.mobile,detail:`${fu}-day follow-up after: ${p.complaint}`,status:'Pending',linkedAppt:'',linkedVisit:p.id,retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
-  S.tasks.push(ft);
-  await shAppend(CFG.TABS.t,[ft.id,ft.createdAt,ft.due,ft.type,ft.name,ft.mobile,ft.detail,ft.status,'Both','',ft.linkedVisit,0,'','','No',0,'']);
-  renderAll();updateBadges();
-}

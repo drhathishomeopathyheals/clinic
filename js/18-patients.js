@@ -29,7 +29,7 @@
     S.master=out;
   };
   // ---- everything the app knows about one person ----
-  const mine=(x,P,adopt)=>P.mobile?(digits(x.mobile)===P.mobile||(adopt&&!digits(x.mobile)&&sameNoMob(x,P))):(!digits(x.mobile)&&sameNoMob(x,P));
+  const mine=(x,P,adopt)=>P.mobile?((digits(x.mobile)===P.mobile&&(!P.byName||nameOf(x)===nameOf(P)))||(adopt&&!digits(x.mobile)&&sameNoMob(x,P))):(!digits(x.mobile)&&sameNoMob(x,P));
   window.personStats=function(P,adopt){
     const vis=(S.patients||[]).filter(x=>!isInq(x)&&mine(x,P,adopt));
     const cps=(S.courierPay||[]).filter(c=>mine({mobile:c.mobile,first:c.first,last:c.last,location:cLoc(c)},P,adopt)&&cDone(c));
@@ -55,8 +55,10 @@
     const last=st.last?dstr(st.last):((E&&E.lastVisit)||''),first=st.first?dstr(st.first):((E&&E.firstVisit)||'');
     const days=st.last?(Date.now()-st.last.getTime())/86400000:0;
     const tags=[];if(st.visits>=3)tags.push('Repeat');if(st.revenue>=5000)tags.push('High Value');if(days>180)tags.push('Lapsed');if(!P.mobile)tags.push('No mobile');
+    // a mobile number used by more than one name (a family): the one row for that number is tagged, so it is clear it covers several people
+    if(P.mobile){const _nm=new Set();(S.patients||[]).forEach(x=>{if(!isInq(x)&&digits(x.mobile)===P.mobile&&nameOf(x))_nm.add(nameOf(x))});(S.courierPay||[]).forEach(c=>{if(digits(c.mobile)===P.mobile&&cDone(c)&&nameOf(c))_nm.add(nameOf(c))});if(_nm.size>1)tags.push('Shared number')}
     const key=P.mobile?P.mobile:((E&&E.key)||noKey({first:P.first,last:P.last,location:loc}));
-    const row=[P.mobile||'',(E&&E.first)||P.first||lv.first||'',(E&&E.last)||P.last||lv.last||'',loc,st.lastTxt||(E&&E.lastComplaint)||'',last,0,(E&&E.dob)||lv.dob||'',(E&&E.source)||lv.source||p.source||'',(E&&E.gender)||lv.gender||'',first,st.revenue,tags.join(', '),st.couriers,key];
+    const row=[P.mobile||'',(E&&E.first)||P.first||lv.first||'',(E&&E.last)||P.last||lv.last||'',loc,st.lastTxt||(E&&E.lastComplaint)||'',last,0,(E&&E.dob)||'',(E&&E.source)||lv.source||p.source||'',(E&&E.gender)||lv.gender||'',first,st.revenue,tags.join(', '),st.couriers,key];
     row[6]=Math.max(st.visits,(E&&E.visits)||0);                                          // history older than what is loaded is never lost
     const k=P.mobile||key;
     chain[k]=(chain[k]||Promise.resolve()).then(async()=>{
@@ -97,10 +99,10 @@
     const el=document.getElementById('pt-dir-cnt');if(!el)return;
     const q=(document.getElementById('pt-dir-search')?.value||'').toLowerCase().trim();
     const people=[],byKey={};
-    const add=(P,seed)=>{const k=P.mobile?P.mobile:'nm:'+nameOf(P)+'|'+norm(realLoc(P.location));if(!byKey[k]){byKey[k]=Object.assign({k,mobile:P.mobile||'',first:P.first||'',last:P.last||'',location:realLoc(P.location)},seed);people.push(byKey[k])}return byKey[k]};
+    const add=(P,seed)=>{const k=P.mobile?P.mobile+'|'+nameOf(P):'nm:'+nameOf(P)+'|'+norm(realLoc(P.location));if(!byKey[k]){byKey[k]=Object.assign({k,mobile:P.mobile||'',first:P.first||'',last:P.last||'',location:realLoc(P.location)},seed);people.push(byKey[k])}return byKey[k]};
     (S.patients||[]).filter(x=>!isInq(x)).forEach(x=>{const P=add({mobile:digits(x.mobile),first:x.first,last:x.last,location:x.location},{});const d=tsd(x.ts);if(!P.ts||(d&&d>tsd(P.ts))){P.ts=x.ts;P.complaint=x.complaint||P.complaint;P.first=x.first||P.first;P.last=x.last;if(!P.location)P.location=realLoc(x.location)}});   // the card shows the most recent visitor on that number, as before
     (S.courierPay||[]).filter(cDone).forEach(c=>{const P=add({mobile:digits(c.mobile),first:c.first,last:c.last,location:cLoc(c)},{});const d=tsd(c.paidOn||c.ts);if(!P.ts||(d&&d>tsd(P.ts))){P.ts=c.paidOn||c.ts;P.complaint='Courier: '+(c.med||'');P.first=c.first||P.first;P.last=c.last}});
-    people.forEach(P=>{const s=personStats({mobile:P.mobile,first:P.first,last:P.last,location:P.location});P.visits=s.visits;P.couriers=s.couriers;P.revenue=s.revenue;if(!P.ts)P.ts=''});
+    people.forEach(P=>{const s=personStats({mobile:P.mobile,first:P.first,last:P.last,location:P.location,byName:true});P.visits=s.visits;P.couriers=s.couriers;P.revenue=s.revenue;if(!P.ts)P.ts=''});
     let list=people.slice();
     if(q)list=list.filter(p=>(p.first+' '+p.last).toLowerCase().includes(q)||(p.mobile||'').includes(q)||(p.complaint||'').toLowerCase().includes(q)||(p.location||'').toLowerCase().includes(q));
     list.sort((a,b)=>(tsd(b.ts)||0)-(tsd(a.ts)||0));

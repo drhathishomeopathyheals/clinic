@@ -257,9 +257,14 @@ function showP360(pid){
 
 function showP360ByMob(mobile, nameHint=''){
   if(!mobile)return;
-  const visits=S.patients.filter(x=>x.mobile&&x.mobile===mobile)
+  let visits=S.patients.filter(x=>x.mobile&&x.mobile===mobile)
     .sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
-  const appt=S.appointments.find(a=>a.mobile===mobile&&a.status!=='Cancelled');
+  // the card is for ONE person: people (a family) can share a mobile number
+  const _nk=nameHint?pNameKey({first:String(nameHint).split(' ')[0],last:String(nameHint).split(' ').slice(1).join(' ')}):'';
+  const _mine=_nk?visits.filter(x=>pNameKey(x)===_nk):[];
+  const _byName=_mine.length>0;if(_byName)visits=_mine;
+  const _ok=x=>!_byName||pNameKey(x)===_nk;
+  const appt=S.appointments.find(a=>a.mobile===mobile&&a.status!=='Cancelled'&&_ok(a));
   const p=visits[0]||{
     first:(appt?.first||nameHint.split(' ')[0]||''),
     last:(appt?.last||nameHint.split(' ').slice(1).join(' ')||''),
@@ -267,11 +272,11 @@ function showP360ByMob(mobile, nameHint=''){
   };
   pushScr('scr-p360');
   document.getElementById('p360-name').textContent=`${p.first} ${p.last}`;
-  document.getElementById('p360-bc').innerHTML=`<span onclick="goBack()">Home</span> › <span>${p.first} ${p.last}</span>`;
+  document.getElementById('p360-bc').innerHTML=`<span onclick="goBack()">Home</span> › <span>${escH(p.first)} ${escH(p.last)}</span>`;
   const[bg,tc]=avColor(p.first);
-  const upcoming=S.appointments.filter(a=>a.mobile===mobile&&a.date>=todayStr()&&!a.checkedIn&&a.status!=='Cancelled');
-  const inquiries=(S.inquiries||[]).filter(i=>i.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
-  const fitCerts=(S.fitnessCerts||[]).filter(f=>f.mobile===mobile).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
+  const upcoming=S.appointments.filter(a=>a.mobile===mobile&&a.date>=todayStr()&&!a.checkedIn&&a.status!=='Cancelled'&&_ok(a));
+  const inquiries=(S.inquiries||[]).filter(i=>i.mobile===mobile&&_ok(i)).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
+  const fitCerts=(S.fitnessCerts||[]).filter(f=>f.mobile===mobile&&_ok(f)).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
 
   // Visit type breakdown
   const breakdown={Consultation:0,Followup:0,Medicine:0,Inquiry:inquiries.length,'Fitness Cert':fitCerts.length};
@@ -300,6 +305,9 @@ ${CFG.REVIEW}`):'';
     <div class="sbox" style="padding:12px"><div class="sbox-n" style="font-size:20px;color:var(--greend)">${fmtRev(totalRev)}</div><div class="sbox-l">Total paid</div></div>
     <div class="sbox" style="padding:12px"><div class="sbox-n" style="font-size:24px">${upcoming.length}</div><div class="sbox-l">Upcoming</div></div>
   </div>`;
+
+  h+=fuOthersHtml(mobile,p);      // who else uses this number
+  h+=fuCardHtml(visits);          // follow-up: see it, set it, change it
 
   // Visit breakdown bars
   const breakdownItems=Object.entries(breakdown).filter(([,n])=>n>0);
@@ -351,12 +359,12 @@ ${CFG.REVIEW}`):'';
     h+=`<button class="btn bgrs bfl" style="min-height:50px;font-size:15px" onclick="checkInAppt('${todayAppt.id}');goBack()">✅ Check in — ${CFG.SL[todayAppt.slot]||todayAppt.slot} appointment</button>`;
   } else {
     // Add to queue (walk-in now) — big red primary CTA
-    h+=`<button class="btn br bfl" style="min-height:52px;font-size:15px;font-weight:700" onclick="showAddFormPrefill('consultation','${mobile}','${p.first}','${p.last||''}',${visits.length>0})">➕ Add to queue — walk in now</button>`;
+    h+=`<button class="btn br bfl" style="min-height:52px;font-size:15px;font-weight:700" onclick="showAddFormPrefill('consultation','${jsq(mobile)}','${jsq(p.first)}','${jsq(p.last||'')}',${visits.length>0})">➕ Add to queue — walk in now</button>`;
   }
 
   // Book appointment slot — secondary CTA
   h+=`<div style="display:flex;gap:8px">
-    <button class="btn bbl" style="flex:1;min-height:46px;font-size:14px" onclick="openApptBooking(todayStr(),'');setTimeout(()=>{fillBookPatient('${mobile}',todayStr());},60)">📅 Book appointment</button>
+    <button class="btn bbl" style="flex:1;min-height:46px;font-size:14px" onclick="openApptBooking(todayStr(),'');setTimeout(()=>{fillBookPatient('${mobile}',todayStr(),'${visits[0]?visits[0].id:''}');},60)">📅 Book appointment</button>
   </div>`;
 
   // Contact row
@@ -372,7 +380,7 @@ ${CFG.REVIEW}`):'';
   // Complete history timeline
   const typeBadge={Consultation:'b-red',Followup:'b-blue','Follow-up':'b-blue',Medicine:'b-green',Inquiry:'b-amber','Fitness Cert':'b-blue'};
   const allTouchpoints=[
-    ...visits.map(v=>({ts:v.ts,type:v.type||'Consultation',detail:v.complaint||'—',sub:v.doctorNote||'',amount:v.amount,status:v.status})),
+    ...visits.map(v=>({ts:v.ts,type:v.type||'Consultation',detail:v.complaint||'—',sub:[(v.notes&&v.type!=='Inquiry')?('💊 '+v.notes):'',v.doctorNote||''].filter(Boolean).join(' · '),amount:v.amount,status:v.status})),
     ...inquiries.map(i=>({ts:i.ts,type:'Inquiry',detail:i.query||i.detail||'—',sub:i.notes||'',amount:'',status:i.status||''})),
     ...fitCerts.map(f=>({ts:f.ts,type:'Fitness Cert',detail:f.cert,sub:f.payStatus||'',amount:f.amount,status:f.status})),
   ].sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
@@ -447,7 +455,7 @@ async function syncPatientRow(patient){
       patient.complaint||'',
       lastVisit,
       totalVisits,
-      patient.dob||'',
+      '',
       patient.source||'',
       patient.gender||'',
       firstVisit,
@@ -488,7 +496,7 @@ async function syncPatientsTab(){
     p.complaint||'',
     p.ts ? (()=>{const d=parseTs(p.ts);const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;})() : '',
     visits[p.mobile]||1,
-    p.dob||''
+    ''
   ]);
   // Write header + rows
   try {

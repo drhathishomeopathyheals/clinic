@@ -185,14 +185,7 @@ function renderBriefing(){
         <div style="padding:8px 0 4px">${noFu.map(p=>`
           <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--border)">
             <div style="flex:1;font-size:13px;font-weight:600;cursor:pointer" onclick="showP360('${p.id}')">${p.first} ${p.last} <span style="font-weight:400;color:var(--texts)">· ${p.complaint||''}</span></div>
-            <select class="fi" style="width:auto;min-width:110px;font-size:12px;padding:6px 24px 6px 8px;min-height:36px" onchange="quickSetFu('${p.id}',this.value);this.closest('.tc').remove()">
-              <option value="">Set follow-up</option>
-              <option value="3">3 days</option>
-              <option value="7">1 week</option>
-              <option value="14">2 weeks</option>
-              <option value="30">1 month</option>
-              <option value="90">3 months</option>
-            </select>
+            <button class="btn bp bxs" style="padding:6px 12px;min-height:36px;white-space:nowrap" onclick="openFuPicker('${p.id}',{after:()=>renderBriefing()})">📅 Pick date</button>
             <button class="btn bsl bxs" style="padding:6px 10px;min-height:36px" onclick="fuNotNeeded('${p.id}');renderBriefing()">✕</button>
           </div>`).join('')}
         </div>
@@ -224,36 +217,6 @@ function renderBriefing(){
         </div>`;}).join('')}
       </div>`;
     }
-  }
-
-    // ══ SECTION: BIRTHDAYS ════════════════════════════════════
-  const todayMMDD=(today.slice(5)); // MM-DD
-  const birthdays=S.patients.filter(p=>{
-    if(!p.dob)return false;
-    try{return p.dob.slice(5)===todayMMDD;}catch(e){return false;}
-  });
-  // Deduplicate by mobile
-  const bdSeen=new Set();const uniqueBdays=birthdays.filter(p=>{
-    if(bdSeen.has(p.mobile))return false;bdSeen.add(p.mobile);return true;
-  });
-  if(uniqueBdays.length){
-    h+=`<div class="bsec-hdr" style="background:#FDF4FF;color:#7C3AED">🎂 Birthdays today (${uniqueBdays.length})</div>`;
-    uniqueBdays.forEach(p=>{
-      const waMsg=p.mobile?waLink(p.mobile,`Happy Birthday ${p.first}! 🎂 Wishing you great health always. Warm regards from '+CFG.NAME+'! 🌿`):'';
-      h+=`<div class="tc">
-        <div class="tc-top">
-          <div>
-            <div class="tc-name">${p.first} ${p.last}</div>
-            <div class="tc-det">${p.mobile||''}${p.location?' · '+p.location:''}</div>
-          </div>
-          <span style="font-size:22px">🎂</span>
-        </div>
-        <div class="tc-acts">
-          ${waMsg?`<a href="${waMsg}" class="btn bgr bxs" style="text-decoration:none">🎂 WA wish</a>`:''}
-          <button class="btn bo bxs" onclick="showP360('${p.id}')">View patient</button>
-        </div>
-      </div>`;
-    });
   }
 
 // ══ SECTION 4: TOMORROW ══════════════════════════════════════
@@ -384,7 +347,7 @@ function briefingTaskBookAppt(id){
   const t=S.tasks.find(x=>x.id===id);if(!t)return;
   const bookDate = S.appointments.some(a=>a.date===todayStr()&&a.status!=='Cancelled') ? todayStr(1) : todayStr();
   openApptBooking(bookDate,'');
-  if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,bookDate),80);
+  if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,bookDate,fuPidOf(t.mobile,t.name)),80);
   toast('📅 Opening booking form for '+t.name+'…');
   closeTask(id);
 }
@@ -452,7 +415,7 @@ function inquiryBookAppt(tid){
   closeTask(tid);
   toast('Opening booking form…');
   openApptBooking(todayStr(1),'');
-  if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,todayStr(1)),80);
+  if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,todayStr(1),fuPidOf(t.mobile,t.name)),80);
 }
 
 async function inquiryFollowUp(tid,days){
@@ -633,7 +596,7 @@ function setCallOutcome(tid,outcome){
     // Open reschedule form pre-filled
     const patient=S.patients.find(p=>p.mobile===t.mobile);
     openApptBooking(todayStr(1),'');
-    if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,todayStr(1)),80);
+    if(t.mobile)setTimeout(()=>fillBookPatient(t.mobile,todayStr(1),fuPidOf(t.mobile,t.name)),80);
     toast('Opening booking form…');
 
   } else if(outcome==='callback'){
@@ -706,12 +669,7 @@ function briefingTaskCard(t){
     <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border)">
       <div style="font-size:11px;color:var(--texts);margin-bottom:8px">Doctor has reviewed this patient</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select class="reopen-sel" style="padding:6px 8px;border-radius:var(--r);border:1px solid var(--border);font-size:12px;font-family:inherit">
-          <option value="7">Follow up in 1 week</option>
-          <option value="14">Follow up in 2 weeks</option>
-          <option value="30">Follow up in 1 month</option>
-          <option value="90">Follow up in 3 months</option>
-        </select>
+        <input type="date" class="reopen-date" min="${todayStr(1)}" style="padding:6px 8px;border-radius:var(--r);border:1px solid var(--border);font-size:13px;font-family:inherit;color-scheme:light">
         <button class="btn bp bsm" onclick="closeTaskAction('${t.id}',true)">↩ Reopen for follow-up</button>
       </div>
       <button class="btn bo bsm bfl" style="margin-top:8px" onclick="closeTaskAction('${t.id}',false)">✓ Review done — close action</button>
@@ -849,7 +807,7 @@ function outcomeReschedule(type, id){
       openApptBooking(todayStr(1),'');
       setTimeout(()=>{
         // Pre-fill from patient DB first
-        if(mob) fillBookPatient(mob, todayStr(1));
+        if(mob) fillBookPatient(mob, todayStr(1), fuPidOf(mob,name));
         // Then also fill manually in case patient not in DB
         setTimeout(()=>{
           const bf=document.getElementById('bk-first');
@@ -953,14 +911,14 @@ function closeTaskAction(id, reopen=false){
   const t=S.tasks.find(x=>x.id===id);
   if(!t) return;
   if(reopen){
-    // Pick follow-up days via prompt-style inline
+    // The doctor picks the follow-up DATE; the reminder call is the day before
     const card=document.getElementById('btc-'+id);
     if(card){
-      const sel=card.querySelector('.reopen-sel');
-      const days=sel?parseInt(sel.value):7;
-      t.due=todayStr(days); t.status='Pending'; t.type='Follow-up call';
-      if(t.rowIdx){shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');}
-      haptic(); toast(`↩ Reopened — follow-up in ${days} days`);
+      const dEl=card.querySelector('.reopen-date');const d=dEl?dEl.value:'';
+      if(!d||d<=todayStr(0)){toast('⚠️ Pick a follow-up date (tomorrow or later)');return;}
+      t.due=fuDue(d); t.status='Pending'; t.type='Follow-up call'; t.detail='Follow-up on '+fmtDateSh(d)+' · '+(t.detail||'');
+      if(t.rowIdx){shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');shPut(CFG.TABS.t,'G'+t.rowIdx,t.detail);}
+      haptic(); toast('↩ Reopened — follow-up on '+fmtDateSh(d)+', reminder call '+fmtDateSh(t.due));
       card.remove();
     }
   } else {
