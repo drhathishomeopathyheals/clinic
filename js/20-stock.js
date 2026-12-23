@@ -26,7 +26,7 @@
   const stateOf=m=>m.qty<0?'negative':m.qty<m.min?'below':m.qty===m.min?'at':m.qty===m.min+1?'approaching':'ok';
   const RANK={at:1,below:2,negative:3,setup:4};
   const COLOR={ok:'#16a34a',approaching:'#d97706',at:'#ea580c',below:'#dc2626',negative:'#dc2626',setup:'#7c3aed'};
-  const LABEL={ok:'OK',approaching:'Approaching minimum',at:'At minimum',below:'Below minimum',negative:'Out — stock negative',setup:'Needs setup'};
+  const LABEL={ok:'OK',approaching:'OK',at:'Low',below:'Low',negative:'Out — stock negative',setup:'Needs counting'};
   window.stockStateOf=stateOf;
   const levelOf=m=>{if(m.retired)return '';if(m.setup)return 'setup';const s=stateOf(m);return(s==='negative'||s==='below'||s==='at')?s:''};
   window.stockReminders=function(){
@@ -146,7 +146,7 @@
       <div style="font-size:13px;color:var(--texts);margin-bottom:10px">${esc(m.type)} · serial ${m.serial}</div>
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;background:var(--greyl);border-radius:var(--r);padding:12px">
         <div style="font-size:34px;font-weight:800;color:${c};line-height:1" id="sd-qty">${m.qty}</div>
-        <div style="flex:1"><div style="font-weight:700;color:${c}" id="sd-state">${LABEL[s]}</div><div style="font-size:13px;color:var(--texts)">minimum ${m.min}${m.ordered?` · ordered ${esc(fmtDateSh(m.ordered))}`:''}</div></div></div>
+        <div style="flex:1"><div style="font-weight:700;color:${c}" id="sd-state">${(window.stockWordFor?stockWordFor(m,s):LABEL[s])}</div><div style="font-size:13px;color:var(--texts)">minimum ${m.min}${m.ordered?` · ordered ${esc(fmtDateSh(m.ordered))}`:''}</div></div></div>
       ${m.setup?`<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:var(--r);padding:12px;margin-bottom:12px"><div style="font-weight:700;margin-bottom:6px">New medicine — set it up</div>
         <div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1"><label class="fl">Real stock count</label><input class="fi" id="sd-su-qty" type="number" inputmode="numeric" min="0" value="${Math.max(0,m.qty)}"></div>
         <div style="flex:1"><label class="fl">Minimum order level</label><input class="fi" id="sd-su-min" type="number" inputmode="numeric" min="0" value="${m.min}"></div></div>
