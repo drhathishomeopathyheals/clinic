@@ -220,3 +220,6 @@ function hideSpinner(){
   if(sp)sp.style.display='none';
   clearTimeout(_spinWatch);_spinWatch=null;clearTimeout(_spinMsg);
 }
+
+// whole calendar days between a date and today, in LOCAL time (new Date('yyyy-mm-dd') is UTC midnight = 5:30am in India, which made this a day short)
+function daysSince(d){const t=todayStr().split('-'),a=new Date(+t[0],+t[1]-1,+t[2]),b=new Date(d.getFullYear(),d.getMonth(),d.getDate());return Math.round((a-b)/864e5)}

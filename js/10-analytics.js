@@ -133,7 +133,7 @@ function renderAnalytics(toggleHTML=''){
   const revSent=revTasks.filter(t=>t.calledAt||t.status==='Done').length;
   const revPending=revTasks.filter(t=>t.status==='Pending'||t.status==='No Answer').length;
   const lapsedCount=Object.values(lastVisitMap(S.patients)).filter(({date,patient})=>{
-    const days=Math.floor((new Date(todayStr())-date)/86400000);
+    const days=daysSince(date);
     if(days<CFG.LAPSED_DAYS)return false;
     return !S.appointments.some(a=>a.mobile===patient.mobile&&a.date>=todayStr()&&a.status!=='Cancelled');
   }).length;

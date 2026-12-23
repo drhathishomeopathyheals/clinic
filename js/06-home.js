@@ -6,34 +6,7 @@ function renderHome(){
   const today=todayStr();
   const yesterday=yesterdayStr();
   // Day toggle header
-  let h=`<div class="day-toggle">
-    <button class="dt-btn${S.homeView==='today'?' on':''}" onclick="S.homeView='today';renderHome()">Today</button>
-    <button class="dt-btn${S.homeView==='yesterday'?' on':''}" onclick="S.homeView='yesterday';renderHome()">Yesterday</button>
-  </div>`;
-  if(S.homeView==='yesterday'){
-    const ydStart=new Date(yesterday);const ydEnd=new Date(yesterday);ydEnd.setDate(ydEnd.getDate()+1);const ypts=S.patients.filter(p=>{try{const d=parseTs(p.ts);return d>=ydStart&&d<ydEnd}catch(e){return false}});
-    const ydone=ypts.filter(p=>p.status==='Done'||p.status==='Checked Out');
-    const yrev=ypts.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
-    const ynew=ypts.filter(p=>!p.isRepeat).length;
-    const yrpt=ypts.filter(p=>p.isRepeat).length;
-    const ypaid=ypts.filter(p=>p.paymentCollected).length;
-    if(!ypts.length){
-      el.innerHTML=h+`<div class="empty"><div class="empty-ic" style="font-size:40px;color:var(--texts)"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><p>No patients recorded yesterday.</p></div>`;
-      return;
-    }
-    h+=`<div class="yday-stat">
-      <div class="ys"><div class="ys-n">${ypts.length}</div><div class="ys-l">Total patients</div></div>
-      <div class="ys"><div class="ys-n" style="color:var(--greend)">₹${yrev.toLocaleString('en-IN')}</div><div class="ys-l">Revenue</div></div>
-      <div class="ys"><div class="ys-n" style="color:var(--blue)">${ynew}</div><div class="ys-l">New patients</div></div>
-      <div class="ys"><div class="ys-n" style="color:var(--greend)">${yrpt}</div><div class="ys-l">Repeat patients</div></div>
-      <div class="ys"><div class="ys-n">${ydone.length}</div><div class="ys-l">Completed</div></div>
-      <div class="ys"><div class="ys-n" style="color:var(--greend)">${ypaid}</div><div class="ys-l">Payments done</div></div>
-    </div>
-    <div class="sl">Yesterday's patients (${ypts.length})</div>`;
-    ypts.forEach(p=>{h+=homeCard(p);});
-    el.innerHTML=h;
-    return;
-  }
+  let h='';                                                   // the main page shows TODAY only; yesterday and older are in Analytics
   // ── TODAY VIEW (original) ──
   const arriving=S.appointments.filter(a=>a.date===today&&!a.checkedIn&&a.status!=='Cancelled'&&a.status!=='Completed'&&!isCourier(a));
   const pendingPay=todayPatients().filter(p=>(p.status==='Done'||p.status==='Checked Out')&&p.amount&&!p.paymentCollected);

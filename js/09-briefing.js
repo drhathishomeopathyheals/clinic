@@ -55,7 +55,7 @@ function renderBriefing(){
   const todayDate=new Date(today);
   const lastVisit=lastVisitMap(S.patients);
   const lapsed=Object.values(lastVisit).filter(({date,patient})=>{
-    const days=Math.floor((todayDate-date)/86400000);
+    const days=daysSince(date);
     // Must be at least 45 days since last visit
     if(days<CFG.LAPSED_DAYS)return false;
     // Skip if already dismissed
@@ -220,7 +220,7 @@ function renderBriefing(){
         </div>
       </div>
       <div class="hidden">${lapsed.map(({date,patient:p})=>{
-        const days=Math.floor((todayDate-date)/86400000);
+        const days=daysSince(date);
         return`<div class="tc" style="margin-left:8px">
           <div class="tc-top">
             <div>

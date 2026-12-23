@@ -122,10 +122,12 @@ function parseTs(ts){
   // e.g. "12/01/2026 20:10:04" = Dec 1 2026, or "12/08/2026 18:19:00" = Dec 8 2026
   // MM/DD/YYYY with time: "12/05/2026 20:10:04"
   const usDatetime=ts.match(/^(\d{1,2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
-  if(usDatetime) return new Date(parseInt(usDatetime[3]),parseInt(usDatetime[1])-1,parseInt(usDatetime[2]),parseInt(usDatetime[4]),parseInt(usDatetime[5]));
+  if(usDatetime){if(parseInt(usDatetime[1])>12&&parseInt(usDatetime[2])<=12)return new Date(parseInt(usDatetime[3]),parseInt(usDatetime[2])-1,parseInt(usDatetime[1]),parseInt(usDatetime[4]),parseInt(usDatetime[5]));      // a first number above 12 cannot be a month: it is day-first
+    return new Date(parseInt(usDatetime[3]),parseInt(usDatetime[1])-1,parseInt(usDatetime[2]),parseInt(usDatetime[4]),parseInt(usDatetime[5]))}
   // MM/DD/YYYY plain: "12/05/2026"
   const usDate=ts.match(/^(\d{1,2})\/(\d{2})\/(\d{4})$/);
-  if(usDate) return new Date(parseInt(usDate[3]),parseInt(usDate[1])-1,parseInt(usDate[2]));
+  if(usDate){if(parseInt(usDate[1])>12&&parseInt(usDate[2])<=12)return new Date(parseInt(usDate[3]),parseInt(usDate[2])-1,parseInt(usDate[1]));       // 22/12/2026 is the 22nd of December
+    return new Date(parseInt(usDate[3]),parseInt(usDate[1])-1,parseInt(usDate[2]))}
   // Handle D/M/YYYY vs M/D/YYYY slash formats
   const slashMatch=ts.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if(slashMatch){

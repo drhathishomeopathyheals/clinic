@@ -24,7 +24,7 @@
     const view=S.stockView||'compact',sortBy=S.stockSortBy||'urgency',tf=S.stockType||'All';
     const act=S.stock.filter(m=>!m.retired),retired=S.stock.filter(m=>m.retired);
     const cnt={all:act.length,low:0,out:0,setup:0,retired:retired.length};act.forEach(m=>{const l=lvl(m);if(l==='low')cnt.low++;else if(l==='out'||l==='negative')cnt.out++;if(m.setup)cnt.setup++});
-    const chip=(k,t,n,col)=>`<button class="to${S.stockF===k?' on':''}" style="${col&&n?'color:'+col+';font-weight:700;':''}white-space:nowrap" onclick="stockFilter('${k}')">${t} ${n}</button>`;
+    const chip=(k,t,n,col)=>{const on=S.stockF===k;return `<button class="to${on?' on':''}" style="${on?(col?'background:'+col+';border-color:'+col+';':'')+'color:#fff;font-weight:700;':(col&&n?'color:'+col+';font-weight:700;':'')}white-space:nowrap" onclick="stockFilter('${k}')">${t} ${n}</button>`};
     if(chips)chips.innerHTML=chip('all','All',cnt.all)+chip('low','Low',cnt.low,WORD.low.c)+chip('out','Out',cnt.out,WORD.out.c)+(cnt.setup?chip('setup','To count',cnt.setup,WORD.setup.c):'')+(cnt.retired?chip('retired','Retired',cnt.retired):'');
     const tl=medTypeList().present,tc={};act.forEach(m=>{const t=m.type||'Unspecified';tc[t]=(tc[t]||0)+1});
     if(types)types.innerHTML='';
@@ -102,12 +102,20 @@
     document.getElementById('stock-mov').classList.add('on');
     const clearBar=orderedN?`<div id="so-clear" style="display:flex;align-items:center;gap:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px"><div style="flex:1">📦 <b>${orderedN}</b> medicine${orderedN!==1?'s are':' is'} marked as ordered.</div><button class="btn bo bsm" style="min-height:40px" onclick="clearOrderedAll()">Clear them</button></div>`:'';
     const row=(m,chk)=>`<label data-sorow="${m.serial}" data-sotxt="${esc((m.name+' '+m.type+' '+(m.alias||'')).toLowerCase())}" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><input type="checkbox" ${chk?'checked ':''}data-soc="${m.serial}" style="width:20px;height:20px" onchange="soCount()"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(m.name)}</div><div style="font-size:12px;color:var(--texts)">${esc(m.type)} · <span style="color:${(WORD[lvl(m)]||WORD.ok).c};font-weight:600">${m.qty<=m.min+1&&m.qty>m.min?'Approaching':stockWordFor(m,m.qty<0?'negative':m.qty<=m.min?'low':'ok')}</span> · ${m.qty} left (min ${m.min})${m.ordered?' · 📦 ordered'+(m.orderedQty?' '+m.orderedQty:''):''}</div></div><input type="number" min="1" step="1" inputmode="numeric" data-soq="${m.serial}" value="${suggestQty(m)}" style="width:60px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></label>`;
-    box().innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Reorder Medicines</h2>${clearBar}<div style="font-size:13px;color:var(--texts);margin-bottom:8px">Tick what to order and set the quantity. Medicines running low or out are at the top and ticked; every other medicine is below, unticked, so you can add any of them. <b>Sharing only prepares a message. Your stock does not change.</b></div>
+    box().innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Reorder Medicines</h2>${clearBar}<div style="font-size:13px;color:var(--texts);margin-bottom:8px">Tick what to order and set the quantity. <b>Nothing is ticked for you.</b> Medicines running low or out are at the top; every other medicine is below, so you can add any of them. <b>Sharing only prepares a message. Your stock does not change.</b></div>
       <input class="fi" id="so-search" type="search" placeholder="Search a medicine to add…" oninput="soFilter(this.value)" style="margin-bottom:8px">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px;font-size:14px"><a href="#" onclick="soTick('all');return false" style="color:var(--blue);font-weight:700;padding:6px 0">Tick all</a><a href="#" onclick="soTick('none');return false" style="color:var(--blue);font-weight:700;padding:6px 0">Clear all</a><a href="#" onclick="soTick('low');return false" style="color:var(--blue);font-weight:700;padding:6px 0">Tick the low or out ones</a></div>
       <div id="so-sum" style="font-size:13px;font-weight:700;margin-bottom:6px"></div>
-      <div id="so-list" style="max-height:46vh;overflow-y:auto;border-top:1px solid var(--border)">${top.length?`<div class="sl" data-sosec="top" style="margin:10px 0 2px">Running low or out (${top.length})</div>`+top.map(m=>row(m,true)).join(''):''}<div class="sl" data-sosec="rest" style="margin:14px 0 2px">All other medicines (${rest.length})</div>${rest.map(m=>row(m,false)).join('')}</div>
+      <div id="so-list" style="max-height:46vh;overflow-y:auto;border-top:1px solid var(--border)">${top.length?`<div class="sl" data-sosec="top" style="margin:10px 0 2px">Running low or out (${top.length})</div>`+top.map(m=>row(m,false)).join(''):''}<div class="sl" data-sosec="rest" style="margin:14px 0 2px">All other medicines (${rest.length})</div>${rest.map(m=>row(m,false)).join('')}</div>
       <div id="so-err" class="alert al-r" style="display:none;margin:10px 0 0"></div>
       <button class="btn bgrs bfl" style="margin-top:12px" onclick="shareReorder('wa')">📲 Share on WhatsApp</button><button class="btn bo bfl" style="margin-top:8px" onclick="shareReorder('copy')">📋 Copy the text</button><button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Close</button>`;
+    soCount();
+  };
+  // Tick all / Clear all act on the rows you can SEE (so a search narrows them); "Tick the low or out ones" ticks the top section
+  window.soTick=function(mode){
+    document.querySelectorAll('[data-sorow]').forEach(r=>{if(r.style.display==='none')return;const c=r.querySelector('[data-soc]');if(!c)return;
+      const inTop=(()=>{let p=r.previousElementSibling;while(p){if(p.dataset&&p.dataset.sosec)return p.dataset.sosec==='top';p=p.previousElementSibling}return false})();
+      c.checked=mode==='all'?true:mode==='none'?false:inTop});
     soCount();
   };
   window.soCount=function(){const n=[...document.querySelectorAll('[data-soc]')].filter(c=>c.checked).length;const e=document.getElementById('so-sum');if(e)e.textContent=n+' selected to order'};
