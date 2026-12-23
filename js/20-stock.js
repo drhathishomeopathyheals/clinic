@@ -297,27 +297,5 @@
     const g=courierPendingGroups().find(x=>x.visitId===visitId);
     stockConfirm({title:'⚠️ Dismiss this courier task?',body:'You are about to <b>dismiss</b> the courier task'+(g?' for <b>'+esc((g.first+' '+g.last).trim())+'</b>':'')+'.<br>The medicines will <b>not</b> be marked as couriered, and the card will disappear from Briefing.',keep:'Keep the task',yes:'Yes, dismiss it',onYes:async()=>{await cpSet(visitId,'Dismissed');toast('Courier task dismissed')}});
   };
-  window.stockRemindersHtml=function(){
-    const r=stockReminders();if(!r.items.length&&!r.ordered.length)return '';
-    const _setup=r.items.filter(x=>x.level==='setup'),_group=_setup.length>=2;
-    let h=`<div class="sl" style="margin-top:14px">💊 Medicines stock reminders (${r.items.length-(_group?_setup.length-1:0)})</div>`;
-    if(_group)h+=`<div class="tc" id="mr-setup" style="margin-bottom:10px;border-left:4px solid ${COLOR.setup}"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${_setup.length} medicines need their stock counted</div><div class="tc-det">${esc(_setup.slice(0,3).map(x=>x.m.name).join(', '))}${_setup.length>3?' and '+(_setup.length-3)+' more':''}</div></div><div style="font-size:22px;font-weight:800;color:${COLOR.setup}">${_setup.length}</div></div><div style="margin:8px 0;font-size:13px;color:${COLOR.setup}">Count what is on the shelf and enter it: one list, all in one go.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp" style="flex:1;min-width:120px" onclick="openSetupList()">Count them now</button><button class="btn bsl" onclick="remDismissSetup()">Dismiss</button></div></div>`;
-    const why=(m,lv)=>lv==='setup'?`<b>New medicine</b> — set the real stock count and minimum order level${m.qty<0?` (stock shows ${m.qty}: it was given without stock)`:''}.`
-      :lv==='negative'?`<b>Given without stock</b> — the stock shows <b>${m.qty}</b>. Update the real count.`
-      :lv==='below'?`<b>Below minimum</b> — ${m.qty} left (minimum ${m.min}). Reorder.`:`<b>At minimum</b> — ${m.qty} left (minimum ${m.min}). Reorder now.`;
-    (_group?r.items.filter(x=>x.level!=='setup'):r.items).forEach(({m,level})=>{const c=COLOR[level];
-      h+=`<div class="tc" id="mr-${m.serial}" style="margin-bottom:10px;border-left:4px solid ${c}"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(m.name)}</div><div class="tc-det">${esc(m.type)}</div></div>
-        <div style="text-align:right"><div style="font-size:22px;font-weight:800;color:${c};line-height:1">${m.qty}</div><div style="font-size:11px;color:var(--texts)">min ${m.min}</div></div></div>
-        <div style="margin:8px 0;font-size:13px;color:${c}">${why(m,level)}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp" style="flex:1;min-width:120px" onclick="remUpdate(${m.serial})">Update stock</button>${(level==='at'||level==='below')?`<button class="btn bo" onclick="remOrdered(${m.serial})">📦 Ordered</button>`:''}<button class="btn bsl" onclick="remDismiss(${m.serial},'${level}')">Dismiss</button></div></div>`});
-    if(r.ordered.length)h+=`<div style="font-size:12px;color:var(--texts);margin:2px 0 10px">${r.ordered.map(({m})=>`📦 ${esc(m.name)} — ordered ${esc(fmtDateSh(m.ordered))} (${m.qty} left)`).join('<br>')}</div>`;
-    return h;
-  };
-  window.remUpdate=function(serial){showStock(serial)};
-  window.remOrdered=async function(serial){const d=await stockAct('stock',{op:'ordered',serial,value:'1'},'Mark as ordered');if(d&&d.success){stockApply([d.balance]);toast('📦 Marked as ordered')}renderBriefing();updateBadges()};
-  window.remDismiss=function(serial,level){
-    const m=S.stock.find(x=>x.serial===Number(serial));
-    stockConfirm({title:'⚠️ Dismiss this reminder?',body:'You are about to <b>dismiss</b> the reminder for <b>'+esc(m?m.name:'this medicine')+'</b>.<br>It will come back only if the stock gets worse.',keep:'Keep the reminder',yes:'Yes, dismiss it',
-      onYes:async()=>{const d=await stockAct('stock',{op:'dismiss',serial,level},'Dismiss reminder');if(d&&d.success){stockApply([d.balance]);const mm=S.stock.find(x=>x.serial===Number(serial));if(mm)mm.dismissed=level}toast('Reminder dismissed');renderBriefing();updateBadges()}});
-  };
+
 })();

@@ -1,0 +1,113 @@
+// 29-COUNT.JS — COUNT SHELF: reconcile the real shelf against the system for many medicines at once.
+// Count (or tap ✓ "matches") -> review the differences -> ONE save. A matching count is recorded as "Verified" (so "last counted" is known).
+// The draft is kept on this device, so an interruption loses nothing. The one-medicine "Stock-take" on each medicine's screen is unchanged.
+(function(){
+  const esc=window.escH,KEY='zalak_count_draft';
+  const med=s=>S.stock.find(x=>x.serial===Number(s));
+  const fresh=()=>({v:1,vals:{},sys:{},start:Date.now(),q:'',f:'all',type:'All',sort:'az'});
+  const loadDraft=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(!d||d.v!==1||!d.vals)return null;
+    Object.keys(d.vals).forEach(k=>{if(!med(k))delete d.vals[k]});return Object.keys(d.vals).length?d:null}catch(e){return null}};
+  const saveDraft=()=>{try{const c=S._cnt;if(!c||!Object.keys(c.vals).length)localStorage.removeItem(KEY);else localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
+  const sysOf=m=>m.setup?null:m.qty;
+  const dayLabel=t=>{if(!t)return 'never counted';const d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return 'counted today';return 'counted '+d.toLocaleDateString('en-IN',{day:'numeric',month:'short'})};
+  const stat=m=>{const c=S._cnt,v=c.vals[m.serial],has=v!==undefined,sys=sysOf(m);return{has,v,sys,diff:has&&(sys===null||v!==sys)}};
+  window.showCount=function(){
+    if(!S.stockReady||!S.stock.length){toast('⚠️ The medicine list is not set up yet');return}
+    const d=loadDraft();S._cnt=d||fresh();S._cntResumed=!!d;S._cntLast=S._cntLast||{};
+    S.stack.push(document.getElementById('scr-stock').classList.contains('on')?'scr-stock':getCur());hideAll();document.getElementById('scr-count').classList.add('on');renderCount();       // Back returns to the Stock page
+    if(window.stockLoadLog)stockLoadLog().then(log=>{const L={};log.forEach(e=>{if(/^(count|count correction|verified|opening balance)$/i.test(e.reason)&&(!L[e.serial]||e.t>L[e.serial]))L[e.serial]=e.t});S._cntLast=L;if(document.getElementById('scr-count').classList.contains('on'))renderCount(true)}).catch(()=>{});
+  };
+  const visibleRows=()=>{
+    const c=S._cnt;let rows=S.stock.filter(m=>!m.retired).filter(m=>{const s=stat(m);
+      if(c.f==='todo'&&s.has)return false;if(c.f==='diff'&&!s.diff)return false;if(c.f==='done'&&!s.has)return false;
+      if(c.type!=='All'&&(m.type||'Unspecified')!==c.type)return false;return stockMatch(m,c.q)});
+    rows.sort(c.sort==='oldest'?(a,b)=>((S._cntLast[a.serial]||0)-(S._cntLast[b.serial]||0))||a.name.localeCompare(b.name):(a,b)=>a.name.localeCompare(b.name));return rows};
+  const rowHtml=m=>{const s=stat(m),cls=s.has?(s.diff?'diff':'ok'):'';const d=(s.has&&s.sys!==null)?s.v-s.sys:null;
+    const changed=s.has&&S._cnt.sys[m.serial]!==undefined&&S._cnt.sys[m.serial]!==m.qty&&s.sys!==null;
+    return `<div class="cnt-row ${cls}" data-cr="${m.serial}"><div class="cnt-main"><div class="cnt-name">${esc(m.name)}</div><div class="cnt-sub">${esc(m.type||'Unspecified')} · ${s.sys===null?'<b>New medicine</b> · not counted yet':'System <b>'+m.qty+'</b>'} · ${dayLabel(S._cntLast[m.serial])}${changed?' · <b>⚠ stock changed since you counted</b>':''}</div></div>
+      <div class="cnt-badge-wrap" style="min-width:34px;text-align:right"><span class="cnt-diff-badge ${d>0?'up':d<0?'down':''}" id="cb-${m.serial}">${d===null||d===0?'':(d>0?'+':'')+d}</span></div>
+      <div class="cnt-act"><input class="cnt-in" type="number" inputmode="numeric" min="0" step="1" placeholder="Count" value="${s.has?s.v:''}" aria-label="Count for ${esc(m.name)}" oninput="cntType(${m.serial},this.value)" onkeydown="cntKey(event,${m.serial})">
+      ${s.sys===null?'':`<button class="cnt-ok-btn" aria-label="Matches the system (${m.qty})" aria-pressed="${s.has&&s.v===s.sys}" onclick="cntMatch(${m.serial})">✓</button>`}</div></div>`};
+  window.renderCount=function(keepScroll){
+    const body=document.getElementById('cnt-body'),foot=document.getElementById('cnt-foot');if(!body)return;
+    const c=S._cnt;if(!c)return;const sc=body.scrollTop;
+    const act=S.stock.filter(m=>!m.retired),n=act.length;let counted=0,differ=0;act.forEach(m=>{const s=stat(m);if(s.has){counted++;if(s.diff)differ++}});
+    const tl=medTypeList().present,tc={};act.forEach(m=>{const t=m.type||'Unspecified';tc[t]=(tc[t]||0)+1});
+    const chip=(k,t,x)=>`<button class="to${c.f===k?' on':''}" style="white-space:nowrap" onclick="cntFilter('${k}')">${t} ${x}</button>`;
+    const rows=visibleRows();
+    body.innerHTML=`${S._cntResumed?`<div class="alert al-b" style="margin-bottom:10px;font-size:13px">Continuing the count you started ${new Date(c.start).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})} (${counted} counted). <a href="#" onclick="cntStartOver();return false" style="font-weight:700">Start over</a></div>`:''}
+      <div id="cnt-progress-txt" style="font-size:14px;font-weight:700">${counted} of ${n} counted${differ?` · <span style="color:var(--amberd)">${differ} differ</span>`:''}</div><div class="cnt-prog"><i style="width:${n?Math.round(counted*100/n):0}%"></i></div>
+      <input class="fi" id="cnt-q" type="search" autocomplete="off" placeholder="Search medicines…" value="${esc(c.q)}" oninput="cntSearch(this.value)" style="margin-bottom:8px">
+      <div class="tg" style="margin-bottom:8px;overflow-x:auto;flex-wrap:nowrap">${chip('all','All',n)}${chip('todo','Not counted',n-counted)}${chip('diff','Differs',differ)}${chip('done','Counted',counted)}</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">${tl.length>1?`<select class="fi" style="flex:1;min-width:0;margin:0;min-height:40px;font-size:13px" onchange="cntType2(this.value)" aria-label="Type"><option value="All">All types</option>${tl.map(t=>`<option value="${esc(t)}"${c.type===t?' selected':''}>${esc(t)} (${tc[t]})</option>`).join('')}</select>`:''}<select class="fi" style="flex:1;min-width:0;margin:0;min-height:40px;font-size:13px" onchange="cntSort(this.value)" aria-label="Sort"><option value="az"${c.sort==='az'?' selected':''}>A – Z</option><option value="oldest"${c.sort==='oldest'?' selected':''}>Longest since counted</option></select></div>
+      <div style="margin-bottom:8px"><a href="#" onclick="cntMarkShown();return false" style="font-size:13px;font-weight:700">Mark the ${rows.filter(m=>sysOf(m)!==null&&!stat(m).has).length} shown as matching…</a></div>
+      <div id="cnt-list">${rows.length?rows.map(rowHtml).join(''):`<div class="empty" style="padding:24px;text-align:center;color:var(--texts)">${c.q?'No medicine matches "'+esc(c.q)+'".':'Nothing here.'}</div>`}</div>`;
+    foot.innerHTML=`<button class="btn bgrs bfl" id="cnt-review-btn" style="min-height:48px;font-weight:700"${counted?'':' disabled'} onclick="cntReview()">${counted?`Review &amp; save (${counted})`:'Count something to review'}</button>`;
+    const sub=document.getElementById('cnt-sub');if(sub)sub.textContent=`${counted} of ${n} counted`+(differ?` · ${differ} differ`:'');
+    if(keepScroll)body.scrollTop=sc;
+  };
+  // in-place updates while typing (the box keeps focus)
+  const paint=serial=>{const m=med(serial),row=document.querySelector(`[data-cr="${serial}"]`);if(!m||!row)return;const s=stat(m);
+    row.classList.remove('ok','diff');if(s.has)row.classList.add(s.diff?'diff':'ok');
+    const b=document.getElementById('cb-'+serial);if(b){const d=(s.has&&s.sys!==null)?s.v-s.sys:null;b.textContent=d===null||d===0?'':(d>0?'+':'')+d;b.className='cnt-diff-badge '+(d>0?'up':d<0?'down':'')}
+    const ok=row.querySelector('.cnt-ok-btn');if(ok)ok.setAttribute('aria-pressed',String(s.has&&s.v===s.sys));
+    const act=S.stock.filter(x=>!x.retired);let counted=0,differ=0;act.forEach(x=>{const t=stat(x);if(t.has){counted++;if(t.diff)differ++}});
+    const pt=document.getElementById('cnt-progress-txt');if(pt)pt.innerHTML=`${counted} of ${act.length} counted${differ?` · <span style="color:var(--amberd)">${differ} differ</span>`:''}`;
+    const pb=document.querySelector('.cnt-prog>i');if(pb)pb.style.width=(act.length?Math.round(counted*100/act.length):0)+'%';
+    const sub=document.getElementById('cnt-sub');if(sub)sub.textContent=`${counted} of ${act.length} counted`+(differ?` · ${differ} differ`:'');
+    const rb=document.getElementById('cnt-review-btn');if(rb){rb.disabled=!counted;rb.innerHTML=counted?`Review &amp; save (${counted})`:'Count something to review'}};
+  window.cntType=function(serial,v){const c=S._cnt,m=med(serial);if(!m)return;const row=document.querySelector(`[data-cr="${serial}"]`);
+    if(String(v).trim()===''){delete c.vals[serial];delete c.sys[serial];if(row)row.classList.remove('bad')}
+    else{const n=Number(v);if(!Number.isInteger(n)||n<0||n>1000000){if(row)row.classList.add('bad');delete c.vals[serial]}else{if(row)row.classList.remove('bad');c.vals[serial]=n;if(c.sys[serial]===undefined)c.sys[serial]=m.qty}}
+    saveDraft();paint(serial)};
+  window.cntMatch=function(serial){const c=S._cnt,m=med(serial);if(!m||m.setup)return;
+    if(c.vals[serial]===m.qty){delete c.vals[serial];delete c.sys[serial]}else{c.vals[serial]=m.qty;c.sys[serial]=m.qty}
+    const inp=document.querySelector(`[data-cr="${serial}"] .cnt-in`);if(inp)inp.value=c.vals[serial]===undefined?'':c.vals[serial];
+    document.querySelector(`[data-cr="${serial}"]`).classList.remove('bad');saveDraft();paint(serial)};
+  window.cntKey=function(e,serial){if(e.key!=='Enter')return;e.preventDefault();const ins=[...document.querySelectorAll('#cnt-list .cnt-in')],i=ins.indexOf(e.target);if(ins[i+1]){ins[i+1].focus();ins[i+1].select&&ins[i+1].select()}};
+  window.cntFilter=function(f){S._cnt.f=f;saveDraft();renderCount()};
+  window.cntSearch=function(v){S._cnt.q=String(v||'');renderCount();const q=document.getElementById('cnt-q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}};
+  window.cntType2=function(t){S._cnt.type=t;renderCount()};window.cntSort=function(s){S._cnt.sort=s;renderCount()};
+  window.cntMarkShown=function(){const rows=visibleRows().filter(m=>sysOf(m)!==null&&!stat(m).has);if(!rows.length){toast('Nothing to mark: every shown medicine already has a count');return}
+    stockConfirm({title:'Mark them as matching?',positive:true,keep:'Cancel',yes:'Yes, they match',body:'You are saying that the shelf shows <b>exactly the system stock</b> for <b>'+rows.length+' medicine'+(rows.length!==1?'s':'')+'</b>. Only do this if you really checked them.',
+      onYes:()=>{rows.forEach(m=>{S._cnt.vals[m.serial]=m.qty;S._cnt.sys[m.serial]=m.qty});saveDraft();renderCount(true)}})};
+  window.cntStartOver=function(){stockConfirm({title:'Start the count again?',keep:'Keep my count',yes:'Yes, start over',body:'The counts you entered on this device will be cleared. Nothing has been saved to the stock yet.',
+    onYes:()=>{S._cnt=fresh();S._cntResumed=false;saveDraft();renderCount()}})};
+  // ---- review, then ONE save ----
+  const items=()=>Object.keys(S._cnt.vals).map(Number).map(s=>({m:med(s),v:S._cnt.vals[s]})).filter(x=>x.m);
+  window.cntReview=function(){
+    const it=items(),diffs=it.filter(x=>x.m.setup||x.v!==x.m.qty).sort((a,b)=>Math.abs((b.v-b.m.qty)||0)-Math.abs((a.v-a.m.qty)||0)),matches=it.length-diffs.length;
+    const big=x=>!x.m.setup&&Math.abs(x.v-x.m.qty)>=Math.max(10,x.m.qty*0.5),chg=x=>S._cnt.sys[x.m.serial]!==undefined&&S._cnt.sys[x.m.serial]!==x.m.qty;
+    document.getElementById('stock-mov').classList.add('on');
+    document.getElementById('stock-mov-cnt').innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Review your count</h2>
+      <div style="font-size:14px;margin-bottom:10px"><b>${it.length}</b> counted: <b style="color:var(--greend)">${matches} match</b>${diffs.length?` · <b style="color:var(--amberd)">${diffs.length} differ</b>`:''}</div>
+      ${diffs.length?`<div class="sl" style="margin-bottom:4px">Will be corrected</div><div id="cnt-diffs" style="max-height:44vh;overflow-y:auto;border-top:1px solid var(--border)">${diffs.map(x=>{const d=x.m.setup?null:x.v-x.m.qty;return `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:14px">${esc(x.m.name)}</b><b style="color:${d>0?'var(--greend)':d<0?'var(--crim)':'var(--textm)'};white-space:nowrap">${x.m.setup?'set to '+x.v:x.m.qty+' → '+x.v+' ('+(d>0?'+':'')+d+')'}</b></div>${big(x)?'<div style="font-size:12px;color:var(--crim);font-weight:600">⚠ A big difference: please check this one again</div>':''}${chg(x)?`<div style="font-size:12px;color:var(--amberd);font-weight:600">⚠ The system stock changed while you were counting (it was ${S._cnt.sys[x.m.serial]}, now ${x.m.qty})</div>`:''}</div>`}).join('')}</div>`:'<div style="font-size:14px;color:var(--textm);margin-bottom:8px">Everything you counted matches the system.</div>'}
+      ${matches?`<div style="font-size:13px;color:var(--texts);margin:10px 0">${matches} matching medicine${matches!==1?'s':''} will be recorded as <b>verified</b> today.</div>`:''}
+      <div id="cnt-prog" style="font-size:13px;color:var(--textm);min-height:20px;margin-bottom:6px"></div>
+      <button class="btn bgrs bfl" id="cnt-save" style="min-height:48px;font-weight:700" onclick="cntSave()">Save the count</button><button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Back to counting</button>`};
+  window.cntSave=async function(){
+    const it=items();if(!it.length)return;const prog=document.getElementById('cnt-prog');const say=t=>{if(prog)prog.textContent=t};
+    const lines=it.map(x=>({serial:x.m.serial,qty:x.v}));let verified=0,corrected=0,unrecorded=0,queued=0;const failed=[],fixed=[];
+    const apply=(l)=>{delete S._cnt.vals[l.serial];delete S._cnt.sys[l.serial]};
+    for(let i=0;i<lines.length;i+=100){
+      const chunk=lines.slice(i,i+100);say('Saving '+Math.min(i+chunk.length,lines.length)+' of '+lines.length+'…');
+      const d=await stockAct('stock',{op:'countbatch',lines:JSON.stringify(chunk),note:'shelf count '+todayStr(),opId:'cnt'+uid()},'Shelf count');
+      if(d&&d.success){stockApply(d.balances||[]);verified+=d.verified||0;corrected+=d.corrected||0;(d.balances||[]).forEach(b=>{if(b.counted==='corrected')fixed.push(b)});chunk.forEach(apply)}
+      else if(d&&d.error&&/unknown|not supported|operation/i.test(d.error)){                        // the script is not v3.11 yet: save the differences one by one
+        for(const l of chunk){const m=med(l.serial);say('Saving '+Math.min(i+chunk.indexOf(l)+1,lines.length)+' of '+lines.length+'… (older script)');
+          if(l.qty===m.qty&&!m.setup){unrecorded++;apply(l);continue}
+          const e=await stockAct('stock',{op:'edit',serial:l.serial,qty:l.qty,done:m.setup?'1':undefined,note:'shelf count'},'Shelf count');
+          if(e&&e.success){stockApply([e.balance]);corrected++;fixed.push(e.balance);apply(l)}else if(e&&e.error)failed.push(l);else{queued++;apply(l)}}}
+      else if(d&&d.error){chunk.forEach(l=>failed.push(l))}
+      else{queued+=chunk.length;chunk.forEach(apply)}                                                // not sent: kept in "Not saved yet", it will go by itself
+    }
+    saveDraft();try{renderStock();renderBriefing();updateBadges()}catch(e){}
+    document.getElementById('stock-mov-cnt').innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:6px">${failed.length||queued?'Count partly saved':'✅ Count saved'}</h2>
+      <div style="font-size:15px;line-height:1.6;margin-bottom:10px"><b>${corrected}</b> corrected · <b>${verified}</b> verified${unrecorded?` · ${unrecorded} matched (not recorded: update the script to v3.11)`:''}</div>
+      ${fixed.length?`<div style="max-height:34vh;overflow-y:auto;border-top:1px solid var(--border);margin-bottom:10px">${fixed.slice(0,40).map(b=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:14px"><span>${esc(b.name)}</span><b>${b.qty}</b></div>`).join('')}</div>`:''}
+      ${queued?`<div class="alert al-b" style="margin-bottom:10px">${queued} could not be sent just now. They are kept in <b>Not saved yet</b> and will go by themselves when the connection returns. Do not count them again.</div>`:''}
+      ${failed.length?`<div class="alert al-r" style="margin-bottom:10px">${failed.length} could not be saved. They are still in your count: tap "Review &amp; save" to try again.</div>`:''}
+      <button class="btn bgrs bfl" style="min-height:48px;font-weight:700" onclick="cntDone()">Done</button>`;
+  };
+  window.cntDone=function(){closeM('stock-mov');if(!Object.keys(S._cnt.vals).length){S._cntResumed=false;try{goBack()}catch(e){}}else renderCount(true)};
+})();

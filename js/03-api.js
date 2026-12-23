@@ -1,5 +1,6 @@
 // 03-API.JS  (v3: timeouts, visible failures, idempotent creates, PIN + device id on every request, durable "not saved yet" hooks)
-window.__pendingWrites=0;window.__lastWriteAt=0;let _lastNetToast=0;
+(function(){let n=0;Object.defineProperty(window,'__pendingWrites',{configurable:true,get(){return n},set(v){const was=n;n=v;if(window.__busyChange)try{window.__busyChange(n,was)}catch(e){}}})})();     // every save that starts or ends passes through here, so ONE hook can show the waiting state for every form
+window.__lastWriteAt=0;let _lastNetToast=0;
 function _netFail(msg){const n=Date.now();if(n-_lastNetToast>4000){_lastNetToast=n;try{toast(msg,4200)}catch(e){}}}
 function _ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
 function _dev(){let d=_ls('zalak_dev');if(!d){d=(/Mobi|Android|iPhone/i.test(navigator.userAgent)?'phone-':'laptop-')+Math.random().toString(36).slice(2,6);_ls('zalak_dev',d)}return d}

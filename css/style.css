@@ -613,7 +613,7 @@ body.desktop .qc:hover { box-shadow:0 4px 16px rgba(0,0,0,.1); }
 
 .stk-break{display:none}
 @media(max-width:700px){.stk-break{display:block;flex-basis:100%;height:0}}              /* phone: Receive + Add on the first line, the three tools on the second (no squeezed names) */
-body:has(#scr-stock.on) #fab{display:none!important}                                                  /* the quick-book button is not needed on the Stock page and used to cover the numbers */
+body:has(#scr-stock.on) #fab,body:has(#scr-count.on) #fab{display:none!important}                                                  /* the quick-book button is not needed on the Stock page and used to cover the numbers */
 
 
 /* ================= DESIGN 1 · CALM NAVY (applied last, so it wins) ================= */
@@ -639,3 +639,27 @@ body:has(#scr-stock.on) #fab{display:none!important}                            
 
 .slot-pill.uc{background:#9A6212}                                  /* white text on amber now passes (5.1:1) */
 a{color:var(--navytxt)}                                              /* links (phone numbers) in the palette's navy, not the browser's default blue */
+
+/* ===== waiting feedback: spinner in the tapped button, a top bar, a "Saving…" pill ===== */
+#busy-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:99998;display:none;background:linear-gradient(90deg,transparent,var(--red),var(--rose),var(--red),transparent);background-size:200% 100%;animation:busyslide 1.1s linear infinite}
+#busy-bar.on{display:block}
+#busy-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));background:#1B2340;color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;display:none;align-items:center;gap:10px;z-index:99998;box-shadow:var(--sh-lg)}
+#busy-pill.on{display:flex}
+.busy-spin,.is-busy::after{width:16px;height:16px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:busyspin .7s linear infinite;display:inline-block;box-sizing:border-box}
+.is-busy{opacity:.9;cursor:progress}.is-busy::after{content:"";margin-left:8px;vertical-align:-3px}
+@keyframes busyspin{to{transform:rotate(360deg)}}@keyframes busyslide{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){#busy-bar{animation:none}.busy-spin,.is-busy::after{animation-duration:2s}}
+/* ===== Count shelf ===== */
+#cnt-body{padding-bottom:12px}
+.cnt-row{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:8px 10px;margin-bottom:6px;border-left:4px solid var(--borders);box-shadow:var(--sh);min-height:60px}
+.cnt-row.ok{border-left-color:var(--green)}.cnt-row.diff{border-left-color:var(--amber);background:var(--amberl)}.cnt-row.bad .cnt-in{border-color:var(--crim)}
+.cnt-main{flex:1;min-width:0}.cnt-name{font-size:14px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}.cnt-sub{font-size:12px;color:var(--texts);margin-top:2px}
+.cnt-act{display:flex;align-items:center;gap:6px;flex:none}
+.cnt-in{width:70px;min-height:46px;text-align:center;font-size:18px;font-weight:700;border:1.5px solid var(--borders);border-radius:10px;background:#fff;color:var(--text);padding:0 4px}
+.cnt-in:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(66,89,168,.18)}
+.cnt-ok-btn{width:46px;height:46px;border-radius:12px;border:1.5px solid var(--edge);background:var(--tint);color:var(--navytxt);font-size:20px;font-weight:800;line-height:1;cursor:pointer}
+.cnt-ok-btn[aria-pressed="true"]{background:var(--greenl);border-color:var(--green);color:var(--greend)}
+.cnt-diff-badge{font-size:13px;font-weight:800;min-width:34px;text-align:right}.cnt-diff-badge.up{color:var(--greend)}.cnt-diff-badge.down{color:var(--crim)}
+.cnt-prog{height:8px;background:var(--greym);border-radius:99px;overflow:hidden;margin:6px 0 10px}.cnt-prog>i{display:block;height:100%;background:var(--red);border-radius:99px;transition:width .2s ease}
+#cnt-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--border);box-shadow:0 -4px 14px rgba(32,48,128,.08)}
+@media(min-width:1000px){#cnt-body{max-width:980px;margin:0 auto}#cnt-foot{display:flex;justify-content:center}#cnt-foot .btn{max-width:420px}}

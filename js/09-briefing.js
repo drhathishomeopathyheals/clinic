@@ -179,7 +179,7 @@ function renderBriefing(){
             <div class="tc-name">${escH(t.name)}</div>
             <div class="tc-det">${escH(t.detail||'')}</div>
           </div>
-          <button class="btn bo bsm" onclick="dismissTask('${t.id}')">✓ Noted</button>
+          <button class="btn bo bsm" onclick="dismissTask('${t.id}')">✓ Done</button>
         </div>
         <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border)">
           <div style="font-size:11px;color:var(--texts);margin-bottom:6px">Want this patient back? Pick a follow-up date: a reminder call is set for the day before.</div>

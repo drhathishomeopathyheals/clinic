@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#4259A8">
   <title>Dr. Hathi's Homeopathy Heals</title>
-  <link rel="stylesheet" href="css/style.css?v=20261223-2124">
+  <link rel="stylesheet" href="css/style.css?v=20261223-2229">
 </head>
 
 <body>
@@ -76,9 +76,16 @@
 </div>
 
 <!-- STOCK MANAGEMENT -->
+<!-- COUNT SHELF: reconcile the real shelf against the system, many medicines at once -->
+<div class="scr" id="scr-count">
+  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><h1 style="font-size:16px">Count shelf</h1><p id="cnt-sub">Count what is really on the shelf</p></div></div>
+  <div class="cnt" id="cnt-body"></div>
+  <div id="cnt-foot"></div>
+</div>
+
 <div class="scr" id="scr-stock">
   <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><h1 style="font-size:16px">Stock management</h1><p id="stock-sub"></p></div><button class="hic" onclick="stockAddForm()" title="Add a medicine" aria-label="Add a medicine">＋</button></div>
-  <div class="cnt"><input class="fi" id="stock-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Search medicines…" oninput="stockSearch(this.value)" style="margin-bottom:8px"><div id="stock-tools" style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="btn bgrs" style="flex:1;min-height:46px;font-size:14px" onclick="openReceiveDelivery()">📥 Receive delivery</button><button class="btn bo" style="flex:1;min-height:46px;font-size:14px" onclick="openShareReorder()">🛒 Reorder Medicines</button><div class="stk-break"></div><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="stockAddForm()">＋ Add medicine</button><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="openStockDay(todayStr())">📅 By day</button><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="openStockHealth()">🩺 Health</button></div><div class="tg" id="stock-chips" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div class="tg" id="stock-types" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div id="stock-viewbar" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"></div><div id="stock-list"></div></div>
+  <div class="cnt"><input class="fi" id="stock-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Search medicines…" oninput="stockSearch(this.value)" style="margin-bottom:8px"><div id="stock-tools" style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="btn bgrs" style="flex:1;min-height:46px;font-size:14px" onclick="openReceiveDelivery()">📥 Receive delivery</button><button class="btn bo" style="flex:1;min-height:46px;font-size:14px" onclick="openShareReorder()">🛒 Reorder Medicines</button><div class="stk-break"></div><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="showCount()">📋 Count shelf</button><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="stockAddForm()">＋ Add medicine</button><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="openStockDay(todayStr())">📅 By day</button><button class="btn bo" style="flex:1;min-height:44px;font-size:13px;padding:0 6px" onclick="openStockHealth()">🩺 Health</button></div><div class="tg" id="stock-chips" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div class="tg" id="stock-types" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div id="stock-viewbar" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"></div><div id="stock-list"></div></div>
 </div>
 
 <!-- PATIENT 360 -->
@@ -386,34 +393,36 @@
     </div>
   </div>
 </div>
-<script src="js/01-config.js?v=20261223-2124"></script>
-<script src="js/02-state.js?v=20261223-2124"></script>
-<script src="js/03-api.js?v=20261223-2124"></script>
-<script src="js/04-helpers.js?v=20261223-2124"></script>
-<script src="js/05-startup.js?v=20261223-2124"></script>
-<script src="js/06-home.js?v=20261223-2124"></script>
-<script src="js/07-queue.js?v=20261223-2124"></script>
-<script src="js/08-appointments.js?v=20261223-2124"></script>
-<script src="js/09-briefing.js?v=20261223-2124"></script>
-<script src="js/10-analytics.js?v=20261223-2124"></script>
-<script src="js/11-fitness.js?v=20261223-2124"></script>
-<script src="js/12-search.js?v=20261223-2124"></script>
-<script src="js/13-voice.js?v=20261223-2124"></script>
-<script src="js/14-safety.js?v=20261223-2124"></script>
-<script src="js/15-outbox.js?v=20261223-2124"></script>
-<script src="js/16-pin.js?v=20261223-2124"></script>
-<script src="js/17-courier.js?v=20261223-2124"></script>
-<script src="js/18-patients.js?v=20261223-2124"></script>
-<script src="js/19-followup.js?v=20261223-2124"></script>
-<script src="js/20-stock.js?v=20261223-2124"></script>
-<script src="js/21-checkout.js?v=20261223-2124"></script>
-<script src="js/22-picker.js?v=20261223-2124"></script>
-<script src="js/23-review.js?v=20261223-2124"></script>
-<script src="js/24-fixes.js?v=20261223-2124"></script>
-<script src="js/25-visit.js?v=20261223-2124"></script>
-<script src="js/26-stockday.js?v=20261223-2124"></script>
-<script src="js/27-stock2.js?v=20261223-2124"></script>
-<script src="js/28-stockdetail.js?v=20261223-2124"></script>
+<script src="js/01-config.js?v=20261223-2229"></script>
+<script src="js/02-state.js?v=20261223-2229"></script>
+<script src="js/03-api.js?v=20261223-2229"></script>
+<script src="js/04-helpers.js?v=20261223-2229"></script>
+<script src="js/05-startup.js?v=20261223-2229"></script>
+<script src="js/06-home.js?v=20261223-2229"></script>
+<script src="js/07-queue.js?v=20261223-2229"></script>
+<script src="js/08-appointments.js?v=20261223-2229"></script>
+<script src="js/09-briefing.js?v=20261223-2229"></script>
+<script src="js/10-analytics.js?v=20261223-2229"></script>
+<script src="js/11-fitness.js?v=20261223-2229"></script>
+<script src="js/12-search.js?v=20261223-2229"></script>
+<script src="js/13-voice.js?v=20261223-2229"></script>
+<script src="js/14-safety.js?v=20261223-2229"></script>
+<script src="js/15-outbox.js?v=20261223-2229"></script>
+<script src="js/16-pin.js?v=20261223-2229"></script>
+<script src="js/17-courier.js?v=20261223-2229"></script>
+<script src="js/18-patients.js?v=20261223-2229"></script>
+<script src="js/19-followup.js?v=20261223-2229"></script>
+<script src="js/20-stock.js?v=20261223-2229"></script>
+<script src="js/21-checkout.js?v=20261223-2229"></script>
+<script src="js/22-picker.js?v=20261223-2229"></script>
+<script src="js/23-review.js?v=20261223-2229"></script>
+<script src="js/24-fixes.js?v=20261223-2229"></script>
+<script src="js/25-visit.js?v=20261223-2229"></script>
+<script src="js/26-stockday.js?v=20261223-2229"></script>
+<script src="js/27-stock2.js?v=20261223-2229"></script>
+<script src="js/28-stockdetail.js?v=20261223-2229"></script>
+<script src="js/29-count.js?v=20261223-2229"></script>
+<script src="js/30-busy.js?v=20261223-2229"></script>
 <script>
 // ── Bootstrap ────────────────────────────────────────────────
 checkDesktop();
