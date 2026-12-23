@@ -590,7 +590,8 @@ body.desktop .qc:hover { box-shadow:0 4px 16px rgba(0,0,0,.1); }
 /* ---- v15: stock page, picker and checkout polish ---- */
 #stock-list{padding-bottom:96px}                                  /* the floating button never covers the last card */
 #stock-chips{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}   /* a fade says "scroll for more" */
-@media(min-width:900px){#stock-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}#stock-list .tc{margin-bottom:0}#stock-list>.empty{grid-column:1/-1}}
+/* two columns ONLY in the real desktop layout (body.desktop = window width 1200px or more). Below that the app is a phone-width column, whatever the window width. */
+body.desktop #stock-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}body.desktop #stock-list .tc{margin-bottom:0}body.desktop #stock-list>.empty{grid-column:1/-1}
 #mp-overlay button[onclick*="mpDone"],#mp-done{min-width:72px;min-height:38px;padding:8px 16px!important;white-space:nowrap;border-radius:999px}
 #mp-list{padding-right:30px}                                      /* room for the A-Z index */
 #update-mov #um-cols{display:block}
@@ -608,11 +609,12 @@ body.desktop .qc:hover { box-shadow:0 4px 16px rgba(0,0,0,.1); }
 .stk-qty{text-align:right;flex:none;min-width:70px}
 .stk-n{font-size:22px;font-weight:800;line-height:1}
 .stk-st{font-size:11px;margin-top:2px}
-@media(min-width:900px){#stock-list .stk-row{margin-bottom:0}}
+body.desktop #stock-list .stk-row{margin-bottom:0}
 #stock-types{-webkit-mask-image:linear-gradient(to right,#000 90%,transparent);mask-image:linear-gradient(to right,#000 90%,transparent)}
 
-.stk-break{display:none}
-@media(max-width:700px){.stk-break{display:block;flex-basis:100%;height:0}}              /* phone: Receive + Add on the first line, the three tools on the second (no squeezed names) */
+/* the button row breaks after Receive + Reorder whenever the app is a phone-width column (everything below the desktop layout) */
+.stk-break{display:block;flex-basis:100%;height:0}
+body.desktop .stk-break{display:none}              /* phone: Receive + Add on the first line, the three tools on the second (no squeezed names) */
 body:has(#scr-stock.on) #fab,body:has(#scr-count.on) #fab{display:none!important}                                                  /* the quick-book button is not needed on the Stock page and used to cover the numbers */
 
 
@@ -662,7 +664,7 @@ a{color:var(--navytxt)}                                              /* links (p
 .cnt-diff-badge{font-size:13px;font-weight:800;min-width:34px;text-align:right}.cnt-diff-badge.up{color:var(--greend)}.cnt-diff-badge.down{color:var(--crim)}
 .cnt-prog{height:8px;background:var(--greym);border-radius:99px;overflow:hidden;margin:6px 0 10px}.cnt-prog>i{display:block;height:100%;background:var(--red);border-radius:99px;transition:width .2s ease}
 #cnt-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--border);box-shadow:0 -4px 14px rgba(32,48,128,.08)}
-@media(min-width:1000px){#cnt-body{max-width:980px;margin:0 auto}#cnt-foot{display:flex;justify-content:center}#cnt-foot .btn{max-width:420px}}
+body.desktop #cnt-body{max-width:980px;margin:0 auto}body.desktop #cnt-foot{display:flex;justify-content:center}body.desktop #cnt-foot .btn{max-width:420px}
 
 /* ===== Count shelf v2: sticky live summary, labelled Matches button, a real exit ===== */
 #cnt-sticky{flex:none;background:var(--bg);padding:10px 14px 6px;border-bottom:1px solid var(--border)}
@@ -673,7 +675,7 @@ a{color:var(--navytxt)}                                              /* links (p
 .cnt-ok-btn{width:auto;min-width:92px;height:46px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:700}
 .cnt-ok-btn .cnt-tick{font-size:17px;line-height:1}
 #cnt-foot{display:flex;gap:10px}
-@media(min-width:1000px){#cnt-sticky{max-width:980px;margin:0 auto;width:100%}#cnt-foot{justify-content:center}#cnt-foot .btn{max-width:300px}}
+body.desktop #cnt-sticky{max-width:980px;margin:0 auto;width:100%}body.desktop #cnt-foot{justify-content:center}body.desktop #cnt-foot .btn{max-width:300px}
 
 /* Count shelf: compact rows (one line of detail), slimmer sticky area */
 .cnt-row{padding:6px 10px;min-height:56px;margin-bottom:5px}
@@ -686,3 +688,11 @@ a{color:var(--navytxt)}                                              /* links (p
 #cnt-sticky .to{padding:4px 12px;min-height:32px}
 
 .cs-short{display:none}@media(max-width:700px){.cs-full{display:none}.cs-short{display:inline}}
+
+/* ===== ONE icon set: line icons that take the colour of the text around them ===== */
+.ic{position:relative;display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin:-.15em 0;flex:none;line-height:0}      /* a fixed-size box: the icon is laid over it, so nothing inside can make a button taller */
+.ic svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sr-e{display:inline-block;width:0;height:0;overflow:hidden;font-size:0;line-height:0;user-select:none}      /* the original emoji stays in the page, hidden (screen readers, copy, search) */
+.ic-ok{color:var(--greend)}.ic-warn{color:var(--amberd)}.ic-danger{color:var(--crim)}
+#toast .ic-ok,#snack-undo .ic-ok{color:#8FD9B0}#toast .ic-warn,#snack-undo .ic-warn{color:#F2C46D}#toast .ic-danger,#snack-undo .ic-danger{color:#F4A0A8}
+.btn .ic,button .ic{margin-right:2px}
