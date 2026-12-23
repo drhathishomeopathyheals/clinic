@@ -40,7 +40,7 @@ function renderHome(){
   h+=`<div class="wh">
     <button class="wh-btn" onclick="showAddForm('consultation')"><div class="wh-ic" style="background:#FEF0EF;color:#C0392B"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div><div class="wh-label">Consultation</div><div class="wh-sub">New complaint or follow-up</div></button>
     <button class="wh-btn" onclick="showAddForm('inquiry')"><div class="wh-ic" style="background:#EEF2FC;color:#1A3A8F"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg></div><div class="wh-label">Inquiry</div><div class="wh-sub">Question or callback</div></button>
-    <button class="wh-btn" onclick="showAddForm('medicine')"><div class="wh-ic" style="background:#F0FDF4;color:#16A34A"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg></div><div class="wh-label">Medicine</div><div class="wh-sub">Collect prescription</div></button>
+    <button class="wh-btn" onclick="showStock()"><div class="wh-ic" style="background:#F0FDF4;color:#16A34A"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg></div><div class="wh-label">Stock</div><div class="wh-sub">${window.stockHomeSub?stockHomeSub():'Medicines &amp; stock'}</div></button>
     <button class="wh-btn" onclick="showFitnessForm()"><div class="wh-ic" style="background:#FFFBEB;color:#D97706"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></div><div class="wh-label">Certificate</div><div class="wh-sub">Fitness / sickness</div></button>
   </div>`;
   if(arriving.length){
@@ -49,8 +49,8 @@ function renderHome(){
       const isRpt=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
       h+=`<div class="qc">
         <div class="qc-top"><div><span class="badge b-blue">📅 ${CFG.SL[a.slot]||a.slot}</span> <span class="badge ${isRpt?'b-red':'b-blue'}">${isRpt?'⚠️ Repeat':'New'}</span>
-        <div class="qc-name" style="margin-top:5px">${a.first} ${a.last}</div>
-        <div class="qc-meta">${a.reason}${a.mobile?' · '+a.mobile:''}</div></div>
+        <div class="qc-name" style="margin-top:5px">${escH(a.first)} ${escH(a.last)}</div>
+        <div class="qc-meta">${escH(a.reason)}${a.mobile?' · '+a.mobile:''}</div></div>
         <span class="badge ${a.status==='Confirmed'?'b-green':'b-amber'}">${a.status}</span></div>
         <button class="qc-btn qcb-red" onclick="checkInAppt('${a.id}')">Check in → queue</button>
       </div>`;
@@ -62,8 +62,8 @@ function renderHome(){
       h+=`<div class="qc" onclick="showP360('${p.id}')">
         <div class="qc-top">
           <div>
-            <div class="qc-name">${p.first} ${p.last}</div>
-            <div class="qc-meta">${p.complaint}${p.doctorNote?' · '+p.doctorNote:''}</div>
+            <div class="qc-name">${escH(p.first)} ${escH(p.last)}</div>
+            <div class="qc-meta">${escH(p.complaint)}${escH(p.doctorNote)?' · '+escH(p.doctorNote):''}</div>
           </div>
           <span class="badge b-amber">${fmtRev(p.amount)}</span>
         </div>
@@ -93,18 +93,18 @@ function homeCard(p){
     <div class="qc-top">
       <div>
         ${p.isAppt&&p.apptTime?`<span class="badge b-blue" style="margin-bottom:4px;display:inline-flex">📅 ${CFG.SL[p.apptTime]||p.apptTime}</span><br>`:''}
-        <div class="qc-name">${p.first} ${p.last}</div>
-        <div class="qc-meta">${[p.complaint,p.location].filter(Boolean).join(' · ')}</div>
+        <div class="qc-name">${escH(p.first)} ${escH(p.last)}</div>
+        <div class="qc-meta">${escH([p.complaint,p.location].filter(Boolean).join(' · '))}</div>
       </div>
       <span class="badge ${sc}">${p.status==='Checked Out'?'Done':p.status}</span>
     </div>
-    ${p.doctorNote?`<div class="qc-note">${p.doctorNote}</div>`:''}
+    ${p.doctorNote?`<div class="qc-note">${escH(p.doctorNote)}</div>`:''}
     ${acts}
   </div>`;
 }
 
 function showAddForm(type,prefillMob='',isFollowup=false){
-  if(type==='followup'){isFollowup=true;type='consultation';}
+  if(type==='followup'||(type==='medicine'&&!window.__legacyMedicine)){isFollowup=true;type='consultation';}     // (window.__legacyMedicine is a TEST-ONLY switch so the old-record logic can still be exercised; it is never set in the real app)     // there is no separate "medicine" visit any more: a request for medicine is a follow-up consultation
   const addScr=document.getElementById('scr-add');
   if(addScr){const sc=addScr.querySelector('.cnt');if(sc)setTimeout(()=>sc.scrollTop=0,10);}
   S.addType=type;S.addSrc='';S._manualTypeChoice=false;S._addVid=null;S._addKey=null;S._addTid=null;
@@ -241,10 +241,10 @@ function selAddType(val, manual=true){
       const ccEl=document.getElementById('a-cc');
       if(ccEl){
         if(S.isFollowup){
-          ccEl.value=lastVisit.complaint||'';
+          autoCC(lastVisit.complaint||'');
           ccEl.placeholder='e.g. Hairfall — month 2';
         } else {
-          ccEl.value='';
+          autoCC(lastVisit.complaint||'');
           ccEl.placeholder=lastVisit.complaint?`Last visit: ${lastVisit.complaint}`:'e.g. Hairfall, Back pain';
         }
       }
@@ -311,7 +311,7 @@ function fillAddPatient(mobile,pid){
       if(ptSearch)ptSearch.insertAdjacentElement('afterend',banner);
     }
     banner.style.display='block';
-    banner.innerHTML=`<strong>${escH(p.first)} ${escH(p.last)}</strong> · ${p.mobile}${p.location?' · '+p.location:''}<br><span style="color:var(--texts)">${visitNum} visit${visitNum>1?'s':''} · Last: ${lastDate}</span>`;
+    banner.innerHTML=`<strong>${escH(p.first)} ${escH(p.last)}</strong> · ${p.mobile}${escH(p.location)?' · '+escH(p.location):''}<br><span style="color:var(--texts)">${visitNum} visit${visitNum>1?'s':''} · Last: ${lastDate}</span>`;
     // Auto-fill medicine field from last complaint
     const medEl=document.getElementById('a-med');
     const lastComplaint=visits[0]?.complaint||'';
@@ -339,9 +339,9 @@ function fillAddPatient(mobile,pid){
     const ccEl=document.getElementById('a-cc');
     if(ccEl){
       if(S.isFollowup){
-        ccEl.value=lastComplaint; // fill directly for follow-up
+        autoCC(lastComplaint); // filled from the last visit; never over what was typed
       } else {
-        ccEl.value=''; // clear for new complaint
+        autoCC(lastComplaint);
         ccEl.placeholder=lastComplaint?`Last visit: ${lastComplaint}`:'Enter chief complaint';
       }
     }
@@ -358,11 +358,10 @@ function fillAddPatient(mobile,pid){
     ptBanner.style.display='block';
     ptBanner.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div>
-        <strong>${escH(p.first)} ${escH(p.last)}</strong> · ${p.mobile}${p.location?' · '+p.location:''}
+        <strong>${escH(p.first)} ${escH(p.last)}</strong> · ${p.mobile}${escH(p.location)?' · '+escH(p.location):''}
         <div style="color:var(--texts);margin-top:2px">${visitCount} visit${visitCount!==1?'s':''} · Last: ${lastDate}</div>
-        ${lastComplaint?`<div style="color:var(--text);margin-top:3px;font-style:italic">Last complaint: ${lastComplaint}</div>`:''}
-        ${lastNotes?`<div style="color:var(--text);margin-top:3px">💊 Last medicines given: ${lastNotes.substring(0,120)}${lastNotes.length>120?'…':''}</div>`:''}
-        ${lastDrNote?`<div style="color:var(--blue);margin-top:2px;font-size:11px">Dr note: ${lastDrNote.substring(0,80)}${lastDrNote.length>80?'…':''}</div>`:''}
+        ${lastComplaint?`<div style="color:var(--text);margin-top:3px;font-style:italic">Last complaint: ${escH(lastComplaint)}</div>`:''}
+        ${lastDrNote?`<div style="color:var(--blue);margin-top:2px;font-size:11px">Dr note: ${escH(lastDrNote.substring(0,80))}${lastDrNote.length>80?'…':''}</div>`:''}
       </div>
       <span class="badge b-blue" style="flex-shrink:0;margin-left:8px">↩ Returning</span>
     </div>`;
@@ -389,6 +388,8 @@ async function submitAdd(){
     document.getElementById('a-q').value.trim()||
     document.getElementById('a-med').value.trim();
   const notes=document.getElementById('a-notes').value.trim();
+  const sex=document.querySelector('#a-sex .to.on')?.dataset.v||'';
+  const age=(document.getElementById('a-age')?.value||'').trim();
   const type=S.addType||'consultation';
 
   // Validation
@@ -398,6 +399,7 @@ async function submitAdd(){
     document.getElementById(focusId)?.focus();
   };
   if(!first){hideSpinner();showAErr('Please enter first name','a-first');return;}
+  if(age&&(!/^\d{1,3}$/.test(age)||parseInt(age)>120)){hideSpinner();showAErr('Age must be a whole number from 0 to 120 (or leave it empty)','a-age');return;}
   if(type==='inquiry'&&mob&&mob.length!==10){hideSpinner();showAErr('Mobile must be 10 digits','a-mob');return;}
   if((type==='consultation')&&!mob){          // a patient may prefer not to share a number: allowed, but only on purpose
     if(!S._noMobOK){hideSpinner();askNoMobile(()=>{S._noMobOK=true;submitAdd()});return;}
@@ -422,7 +424,7 @@ async function submitAdd(){
   let row;
   if(type==='consultation'){
     row=[vid,ts,first,last,mob,loc,ptype,complaint,notes,'Waiting','','','',
-      isRepeat?'⚠️ Repeat Patient':'','','',S.addSrc,dob];
+      isRepeat?'⚠️ Repeat Patient':'','','',S.addSrc,dob,sex,age];
   } else if(type==='inquiry'){
     row=[vid,ts,first,last||'',mob,loc,complaint,'','No',notes,isRepeat?'⚠️ Repeat Patient':''];
   } else {
@@ -469,7 +471,7 @@ async function submitAdd(){
       _session:true,
       isAppt:false,apptTime:'',source:S.addSrc,
       time:timeNow(),type:visitType,
-      paymentCollected:false,dob
+      paymentCollected:false,dob,sex,age
     });
     // Inquiry callback handled in inquiry branch above
     haptic();

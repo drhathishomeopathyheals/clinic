@@ -145,15 +145,15 @@ TODAY: ${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',mon
 
 QUEUE:
 - Waiting (${waiting.length}): ${waiting.map(p=>p.first+' '+p.last+(p.complaint?' - '+p.complaint:'')).join(' | ')||'none'}
-- In room (${inRoom.length}): ${inRoom.map(p=>p.first+' '+p.last).join(', ')||'none'}
+- In room (${inRoom.length}): ${inRoom.map(p=>escH(p.first+' '+p.last)).join(', ')||'none'}
 - Done today (${done.length}): ${done.map(p=>p.first+' '+p.last+' ₹'+(p.amount||0)).join(' | ')||'none'}
 - Revenue today: ₹${rev.toLocaleString('en-IN')}
 
 TODAY'S APPOINTMENTS (${todayAppts.length}):
-${todayAppts.map(a=>`  ${CFG.SL[a.slot]||a.slot} - ${a.first} ${a.last} [${a.status}] - ${a.reason}`).join('\n')||'  none'}
+${todayAppts.map(a=>`  ${CFG.SL[a.slot]||a.slot} - ${escH(a.first)} ${escH(a.last)} [${a.status}] - ${a.reason}`).join('\n')||'  none'}
 
 TOMORROW'S APPOINTMENTS (${tmrwAppts.length}):
-${tmrwAppts.map(a=>`  ${CFG.SL[a.slot]||a.slot} - ${a.first} ${a.last} [${a.status}]`).join('\n')||'  none'}
+${tmrwAppts.map(a=>`  ${CFG.SL[a.slot]||a.slot} - ${escH(a.first)} ${escH(a.last)} [${a.status}]`).join('\n')||'  none'}
 
 FREE SLOTS TODAY: ${freeSlots.map(s=>CFG.SL[s]||s).join(', ')||'all booked'}
 FREE SLOTS TOMORROW: ${[...CFG.MS,...CFG.ES].filter(sl=>!tmrwAppts.some(a=>a.slot===sl)).map(s=>CFG.SL[s]||s).join(', ')}
@@ -168,7 +168,7 @@ INSTRUCTIONS:
 - Be concise (1-3 sentences). Use ₹ for amounts. Respond warmly but efficiently.
 - For ACTIONS, include ONE action tag at the very END of your reply (never in the middle):
   [NAV:home|queue|appts|briefing|analytics] — navigate to tab
-  [ADD:consultation|inquiry|medicine|name=FirstName&mob=MOBILE] — open add form, optionally pre-filled
+  [ADD:consultation|followup|inquiry|name=FirstName&mob=MOBILE] — open add form, optionally pre-filled (a request for medicine is a followup consultation)
   [BOOK:name=FirstName&mob=MOBILE&date=YYYY-MM-DD&slot=HH:MM] — open booking modal pre-filled
   [CHECKIN:apptId] — check in a patient from their appointment
   [CALLIN:patientId] — call a waiting patient into the room
@@ -214,7 +214,7 @@ async function processVoice(raw){
       const { first, last, mobile, date } = VA.awaitingSlot;
       VA.awaitingSlot = null;
       const slotLabel = CFG.SL[slot]||slot;
-      vcShow(`Booking <strong>${first} ${last}</strong> at <strong>${slotLabel}</strong>…`,'');
+      vcShow(`Booking <strong>${escH(first)} ${escH(last)}</strong> at <strong>${slotLabel}</strong>…`,'');
       setTimeout(()=>{
         openApptBooking(date,'');
         setTimeout(()=>fillBookPatient(mobile,date,fuPidOf(mobile,first+' '+last)),80);
@@ -307,7 +307,7 @@ async function processVoice(raw){
           const slotLabel = CFG.SL[slot]||slot;
           const dateLabel = date===todayStr()?'today':(date===todayStr(1)?'tomorrow':date);
           VA.awaitingConfirm = {
-            summary:`Book ${pt.first} ${pt.last} at ${slotLabel} ${dateLabel}?`,
+            summary:`Book ${escH(pt.first)} ${escH(pt.last)} at ${slotLabel} ${dateLabel}?`,
             fn:()=>{
               vcShow(`Booking…`,'');
               openApptBooking(date,'');
@@ -320,7 +320,7 @@ async function processVoice(raw){
               },200);
             }
           };
-          vcShow(`${cleanReply}<br><br><strong>Confirm:</strong> Book ${pt.first} ${pt.last} at ${slotLabel} ${dateLabel}?`,'',
+          vcShow(`${cleanReply}<br><br><strong>Confirm:</strong> Book ${escH(pt.first)} ${escH(pt.last)} at ${slotLabel} ${dateLabel}?`,'',
             [{label:'✓ Yes, book it', fn:()=>{ VA.awaitingConfirm.fn(); VA.awaitingConfirm=null; }},
              {label:'✕ Cancel', fn:()=>{ VA.awaitingConfirm=null; startListening(); }}]);
           return;
@@ -473,7 +473,7 @@ function processVoiceFallback(raw){
   if(/\b(checkout|check out|done.*patient|patient.*done)\b/i.test(t)){
     const name=extractName(t.replace(/checkout|check out|done|patient/gi,''));
     const matches=name?S.patients.filter(p=>p.status==='In Room'&&(p.first+' '+p.last).toLowerCase().includes(name.toLowerCase())):S.patients.filter(p=>p.status==='In Room');
-    if(matches.length===1){vcShow(`Opening checkout for <strong>${matches[0].first} ${matches[0].last}</strong>`,'',[{label:'✓ Checkout',fn:()=>{openUpdateM(matches[0].id);closeVoice();}}]);}
+    if(matches.length===1){vcShow(`Opening checkout for <strong>${escH(matches[0].first)} ${escH(matches[0].last)}</strong>`,'',[{label:'✓ Checkout',fn:()=>{openUpdateM(matches[0].id);closeVoice();}}]);}
     else if(matches.length>1){vcShowChoices('Which patient to checkout?',matches.slice(0,3),p=>{openUpdateM(p.id);closeVoice();});}
     else{vcShow('No patient currently in room.','');}
     return;
@@ -547,7 +547,7 @@ function intentQueue(){
   if(!waiting.length && !inRoom.length){ vcShow('Queue is empty right now.',''); return; }
   let h = '';
   if(waiting.length) h += `<strong>${waiting.length} waiting:</strong> ${waiting.map(p=>`${p.first} ${p.last}`).join(', ')}<br>`;
-  if(inRoom.length) h += `<strong>${inRoom.length} in room:</strong> ${inRoom.map(p=>p.first+' '+p.last).join(', ')}`;
+  if(inRoom.length) h += `<strong>${inRoom.length} in room:</strong> ${inRoom.map(p=>escH(p.first+' '+p.last)).join(', ')}`;
   vcShow(h,'', [{label:'→ Queue', fn:()=>{gotoTab('queue');closeVoice();}}]);
 }
 
@@ -580,7 +580,7 @@ function intentSummary(){
 function intentInRoom(){
   const inRoom = todayPatients().filter(p=>p.status==='In Room');
   if(!inRoom.length){ vcShow('No patient in room right now.',''); return; }
-  vcShow(`In room: <strong>${inRoom.map(p=>p.first+' '+p.last).join(', ')}</strong>`,'',[
+  vcShow(`In room: <strong>${inRoom.map(p=>escH(p.first+' '+p.last)).join(', ')}</strong>`,'',[
     {label:'✓ Checkout', fn:()=>{openUpdateM(inRoom[0].id);closeVoice();}}
   ]);
 }
@@ -594,7 +594,7 @@ function intentTodayAppts(){
   const today = todayStr();
   const appts = S.appointments.filter(a=>a.date===today&&a.status!=='Cancelled');
   if(!appts.length){ vcShow('No appointments today.',''); return; }
-  vcShow(`<strong>${appts.length} appointments today:</strong><br>${appts.map(a=>`${CFG.SL[a.slot]||a.slot} — ${a.first} ${a.last} [${a.status}]`).join('<br>')}`,'',[
+  vcShow(`<strong>${appts.length} appointments today:</strong><br>${appts.map(a=>`${CFG.SL[a.slot]||a.slot} — ${escH(a.first)} ${escH(a.last)} [${a.status}]`).join('<br>')}`,'',[
     {label:'→ Calendar', fn:()=>{gotoTab('appts');closeVoice();}}
   ]);
 }
@@ -602,7 +602,7 @@ function intentTodayAppts(){
 function intentTomorrowAppts(){
   const appts = S.appointments.filter(a=>a.date===todayStr(1)&&a.status!=='Cancelled');
   if(!appts.length){ vcShow('No appointments tomorrow yet.',''); return; }
-  vcShow(`<strong>${appts.length} appointments tomorrow:</strong><br>${appts.map(a=>`${CFG.SL[a.slot]||a.slot} — ${a.first} ${a.last}`).join('<br>')}`,'',[
+  vcShow(`<strong>${appts.length} appointments tomorrow:</strong><br>${appts.map(a=>`${CFG.SL[a.slot]||a.slot} — ${escH(a.first)} ${escH(a.last)}`).join('<br>')}`,'',[
     {label:'→ Calendar', fn:()=>{gotoTab('appts');closeVoice();}}
   ]);
 }
@@ -683,7 +683,7 @@ function intentAddConsultation(name){
 function intentAddFollowup(name){
   const matches = name ? findPatientsByName(name) : [];
   if(matches.length===1){
-    vcShow(`Found <strong>${matches[0].first} ${matches[0].last}</strong>. Opening follow-up form.`,'',
+    vcShow(`Found <strong>${escH(matches[0].first)} ${escH(matches[0].last)}</strong>. Opening follow-up form.`,'',
       [{label:'Open form', fn:()=>{showAddFormPrefill('consultation',matches[0].mobile,matches[0].first,matches[0].last,true);closeVoice();}}]);
   } else {
     showAddForm('consultation','',true); closeVoice();
@@ -697,7 +697,7 @@ function intentAddInquiry(name){
 function intentAddMedicine(name){
   const matches = name ? findPatientsByName(name) : [];
   if(matches.length===1){
-    vcShow(`Found <strong>${matches[0].first} ${matches[0].last}</strong>. Opening medicine form.`,'',
+    vcShow(`Found <strong>${escH(matches[0].first)} ${escH(matches[0].last)}</strong>. Opening a follow-up consultation.`,'',
       [{label:'Open form', fn:()=>{showAddFormPrefill('medicine',matches[0].mobile,matches[0].first,matches[0].last,false);closeVoice();}}]);
   } else {
     showAddForm('medicine'); closeVoice();

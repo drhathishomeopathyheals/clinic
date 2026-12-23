@@ -30,6 +30,7 @@ const CFG={
   MORNING_LABEL:'Morning (11am–1pm)',
   EVENING_LABEL:'Evening (6:30pm–9pm)',
   LAPSED_DAYS:45,               // Days before patient is considered lapsed
+  REVIEW_AFTER_DAYS:15,          // a Google review is asked for this many days after a patient's first follow-up visit
   FOLLOWUP_DEFAULT_DAYS:7,      // Default follow-up reminder days
 
   // ── Follow-up options (shown in checkout modal) ──────────
@@ -39,7 +40,7 @@ const CFG={
     {val:'14', label:'2 weeks'},
     {val:'30', label:'1 month'},
   ],
-  TABS:{c:'Consultations',f:'Followups',i:'Inquiries',m:'MedicineCollection',a:'Appointments',t:'Tasks',fc:'Fitness Certificate',p:'Patients'}
+  TABS:{c:'Consultations',f:'Followups',i:'Inquiries',m:'MedicineCollection',a:'Appointments',t:'Tasks',fc:'Fitness Certificate',p:'Patients',med:'Medicines',disp:'Dispensing',slog:'StockLog'}
 };
 
 const TAB_SCR={home:'scr-home',queue:'scr-queue',appts:'scr-appts',briefing:'scr-briefing',analytics:'scr-analytics',search:'scr-search'};

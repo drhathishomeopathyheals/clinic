@@ -134,6 +134,7 @@ function gotoAnalytics(){gotoTab('analytics');}
 
 
 function showReviewNudge(cardId, mobile, name, complaint, amount){
+  return;     // retired: a Google review is now asked ONCE, 15 days after a patient's first follow-up visit (see 23-review.js)
   const card = document.getElementById(cardId);
   if(!card) return;
   // Check already asked

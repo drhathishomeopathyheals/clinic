@@ -25,3 +25,12 @@
     finally{S._loading=false;if(S._loadQueued){S._loadQueued=false;setTimeout(()=>window.loadAll(),500)}}
   };
 })();
+
+// every mobile-number box (type=tel) holds DIGITS ONLY, whatever is typed or pasted: "+91 98765 43210" and "098765 43210" become the 10-digit number
+document.addEventListener('input',function(e){
+  const t=e.target;if(!(t&&t.tagName==='INPUT'&&t.type==='tel'))return;
+  let v=String(t.value||'').replace(/\D/g,'');
+  if(v.length===12&&v.indexOf('91')===0)v=v.slice(2);else if(v.length===11&&v.charAt(0)==='0')v=v.slice(1);
+  if(v.length>10)v=v.slice(0,10);
+  if(v!==t.value)t.value=v;
+},true);

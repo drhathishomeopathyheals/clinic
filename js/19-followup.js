@@ -50,13 +50,16 @@
     return ft;
   };
   // another phone may have set a reminder for this patient a moment ago: look at the SHEET too, and withdraw any reminder this screen does not know about
-  window.fuStale=async function(p,status){
+  // `mine` (optional) = the reminder this screen just created: only reminders OLDER than it are withdrawn. A reminder that is as new or newer is left alone,
+  // so two phones saving at the same instant can never cancel EACH OTHER's reminder and leave none (at worst, if neither saw the other, two briefly co-exist).
+  window.fuStale=async function(p,status,mine){
     try{
       const rows=await shRead(CFG.TABS.t);if(!Array.isArray(rows))return;const x=person(p);if(!x.m)return;
       const known=new Set((S.tasks||[]).map(t=>t.id));                                         // taken AFTER the read, so a reminder created just now on this screen is "known"
       for(let j=1;j<rows.length;j++){const r=rows[j];
         if(String(r[3])!=='Follow-up call'||['Pending','No Answer'].indexOf(String(r[7]))<0)continue;
         if(digits(r[5])!==x.m||norm(r[4])!==x.n||known.has(String(r[0])))continue;
+        if(mine){const a=parseTs(String(r[1])).getTime(),m=parseTs(mine.createdAt).getTime();if(!(a<m||(a===m&&String(r[0])<String(mine.id))))continue;}   // a total order (time, then id) that every phone agrees on: only an OLDER reminder is mine to withdraw, so one always survives
         shPut(CFG.TABS.t,'H'+(j+1),status||'Cancelled');shPut(CFG.TABS.t,'N'+(j+1),nowTs());
       }
     }catch(e){}
@@ -69,7 +72,7 @@
     p.followup=date;
     if(opts.writeRow!==false&&p.rowIdx&&p.tab===CFG.TABS.c)await shPut(p.tab,'M'+p.rowIdx,date);
     const t=fuMakeTask(p,date);
-    await fuStale(p,opts.superseded||'Cancelled');
+    await fuStale(p,opts.superseded||'Cancelled',t);
     if(!opts.quiet){renderAll();updateBadges();toast(t?('📅 Follow-up set for '+fmtDateSh(date)+' — reminder call on '+fmtDateSh(t.due)):('📅 Follow-up date saved ('+fmtDateSh(date)+') — no mobile number, so no reminder call'),4200)}
     return {ok:true,task:t};
   };
@@ -130,12 +133,13 @@
     (S.patients||[]).forEach(x=>{if(x.mobile!==mobile||x.type==='Inquiry')return;const k=pNameKey(x);if(!k||k===pNameKey(p)||seen[k])return;seen[k]=1;others.push(((x.first||'')+' '+(x.last||'')).trim())});
     if(!others.length)return '';
     return '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:13px">👥 <b>Same mobile number is also used by:</b> '
-      +others.map(n=>'<a href="#" style="color:#1d4ed8;font-weight:600" onclick="showP360ByMob(\''+jsq(mobile)+'\',\''+jsq(n)+'\');return false">'+esc(n)+'</a>').join(', ')+'</div>';
+      +others.map(n=>'<a href="#" style="color:#1d4ed8;font-weight:600;display:inline-block;padding:8px 6px;margin:-4px 0" onclick="showP360ByMob(\''+jsq(mobile)+'\',\''+jsq(n)+'\');return false">'+esc(n)+'</a>').join(', ')+'</div>';
   };
   // ---------- "Notes" on the Add form is now "Medicines given (last ones)" (inquiries keep "Notes") ----------
   window.fuNotesLabel=function(){
     const l=document.getElementById('a-notes-lbl'),t=document.getElementById('a-notes');if(!l||!t)return;
     const inq=(S.addType==='inquiry');
+    const ng=document.getElementById('ag-notes');if(ng)ng.style.display=inq?'':'none';        // consultations show the last medicines (read-only) instead of a typing box
     l.innerHTML=inq?'Notes':'Medicines given <span style="color:var(--texts);font-weight:400">(last ones)</span>';
     t.placeholder=inq?'Any extra details…':(t.dataset.last?('Last given: '+t.dataset.last):'e.g. AA 200, His 30 — what the patient was last given');
   };

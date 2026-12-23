@@ -32,6 +32,8 @@ function renderAnalytics(toggleHTML=''){
   const visitRev=pts.reduce((s,p)=>s+(parseInt(p.amount)||0),0);
   const courierRev=filterPeriod((S.courierPay||[]).filter(c=>c.status==='Received'&&c.amount>0).map(c=>({ts:c.paidOn||c.ts,amount:c.amount})),S.period).reduce((s,c)=>s+c.amount,0);   // courier-medicine payments, counted on the date they were confirmed
   const rev=visitRev+courierRev;
+  const ms=window.medStats?medStats(pts):{visits:0,units:0,courierVisits:0,courierRev:0,pending:0,done:0,top:[]};
+  const courierAll=courierRev+ms.courierRev;                                  // old courier payments + visits ticked for courier (dismissed ones excluded)
   const avg=total>0?Math.round(visitRev/total):0;
   const repeatRate=total>0?Math.round(repeat/total*100):0;
   const complaints={};pts.forEach(p=>{if(p.complaint){const k=p.complaint.toLowerCase().trim();complaints[k]=(complaints[k]||0)+1}});
@@ -43,10 +45,16 @@ function renderAnalytics(toggleHTML=''){
   let h=toggleHTML+`<div class="psel">${['yesterday','today','week','month','3m','year','all'].map(p=>`<button class="pb${S.period===p?' on':''}" onclick="setPeriod('${p}')">${{yesterday:'Yest.',today:'Today',week:'Week',month:'Month','3m':'3M',year:'Year',all:'All'}[p]}</button>`).join('')}</div>
   <div class="stats3">
     <div class="sbox" onclick="showDrill('all','All patients')"><div class="sbox-n" style="color:#111827">${total}</div><div class="sbox-l">Total patients</div></div>
-    <div class="sbox"><div class="sbox-n" style="color:var(--greend)">${fmtRev(rev)}</div><div class="sbox-l">Revenue${courierRev>0?`<div style="font-size:10px;font-weight:500;margin-top:2px">of which courier medicine ${fmtRev(courierRev)}</div>`:''}</div></div>
+    <div class="sbox"><div class="sbox-n" style="color:var(--greend)">${fmtRev(rev)}</div><div class="sbox-l">Revenue${courierAll>0?`<div style="font-size:10px;font-weight:500;margin-top:2px">of which courier ${fmtRev(courierAll)}</div>`:''}</div></div>
     <div class="sbox" onclick="showDrill('repeat','Repeat patients')"><div class="sbox-n" style="color:var(--greend)">${repeat}</div><div class="sbox-l">Repeat patients</div></div>
     <div class="sbox"><div class="sbox-n" style="color:#111827">${fmtRev(avg)}</div><div class="sbox-l">Avg per patient</div></div>
   </div>
+  ${ms.visits?`<div class="stats3" style="margin-bottom:14px">
+    <div class="sbox" onclick="showDrill('meds','Visits with medicines')"><div class="sbox-n" style="color:#111827">${ms.visits}</div><div class="sbox-l">Visits with medicines</div></div>
+    <div class="sbox"><div class="sbox-n" style="color:#111827">${ms.units}</div><div class="sbox-l">Medicines given (units)</div></div>
+    <div class="sbox" onclick="showDrill('courier','Couriered visits')"><div class="sbox-n" style="color:#1d4ed8">${ms.courierVisits}</div><div class="sbox-l">Couriers${ms.courierVisits?`<div style="font-size:10px;font-weight:500;margin-top:2px">${ms.pending} pending · ${ms.done} done</div>`:''}</div></div>
+  </div>
+  ${ms.top.length?`<div style="background:#fff;border-radius:var(--r);padding:12px;margin-bottom:14px;box-shadow:var(--sh)"><div style="font-size:13px;color:var(--texts);font-weight:600;margin-bottom:6px">Most given medicines</div>${ms.top.map(([n,q])=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(n)}</span><b>${q}</b></div>`).join('')}</div>`:''}`:''}
   <div style="background:#fff;border-radius:var(--r);padding:12px;margin-bottom:14px;box-shadow:var(--sh)">
     <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span style="color:var(--texts);font-weight:600;cursor:pointer" onclick="showDrill('new','New patients')">New (${newPts})</span><span style="color:var(--greend);font-weight:600;cursor:pointer" onclick="showDrill('repeat','Repeat patients')">Repeat (${repeat}) · ${repeatRate}%</span></div>
     <div class="rep-bar"><div style="width:${total?Math.round(newPts/total*100):50}%;background:var(--greym);border-radius:5px 0 0 5px;min-width:${newPts?4:0}px"></div><div style="width:${total?Math.round(repeat/total*100):50}%;background:var(--greend);border-radius:0 5px 5px 0;min-width:${repeat?4:0}px"></div></div>
@@ -80,7 +88,7 @@ function renderAnalytics(toggleHTML=''){
         <div style="font-size:var(--fs-sm);font-weight:700;min-width:24px;text-align:right">${n}</div>
       </div>`).join('')}
   </div>`;
-  if(topC.length){h+=`<div><div class="sl">Top complaints</div>`;topC.forEach(([c,n])=>{h+=`<div class="ana-row" onclick="showDrill('complaint','${c}')"><div class="ana-info"><div class="ana-name" style="text-transform:capitalize">${c}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxC*100)}%;background:var(--blue)"></div></div></div><div class="ana-count">${n}</div><div style="color:var(--texts);font-size:18px">›</div></div>`});h+=`</div>`;}
+  if(topC.length){h+=`<div><div class="sl">Top complaints</div>`;topC.forEach(([c,n])=>{h+=`<div class="ana-row" onclick="showDrill('complaint','${escH(jsq(c))}')"><div class="ana-info"><div class="ana-name" style="text-transform:capitalize">${escH(c)}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxC*100)}%;background:var(--blue)"></div></div></div><div class="ana-count">${n}</div><div style="color:var(--texts);font-size:18px">›</div></div>`});h+=`</div>`;}
   // ── Fitness Certificate Analytics ──
   const _fitAll=S.fitnessCerts||[];
   const _fitP=filterPeriod(_fitAll,S.period);
@@ -94,7 +102,7 @@ function renderAnalytics(toggleHTML=''){
       <div class="sbox"><div class="sbox-n" style="color:var(--greend)">₹${_fitRev.toLocaleString('en-IN')}</div><div class="sbox-l">Revenue</div></div>
     </div>`;
     Object.entries(_byType).sort((a,b)=>b[1]-a[1]).forEach(([type,count])=>{
-      h+=`<div class="ana-row"><div class="ana-info"><div class="ana-name">${type}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(count/_maxF*100)}%;background:var(--blue)"></div></div></div><div class="ana-count" style="color:var(--blue)">${count}</div></div>`;
+      h+=`<div class="ana-row"><div class="ana-info"><div class="ana-name">${escH(type)}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(count/_maxF*100)}%;background:var(--blue)"></div></div></div><div class="ana-count" style="color:var(--blue)">${count}</div></div>`;
     });
     // Individual cert cards
     h+=`<div class="sl" style="margin:12px 0 6px">Issued certificates</div>`;
@@ -103,8 +111,8 @@ function renderAnalytics(toggleHTML=''){
       h+=`<div style="padding:12px 14px${i>0?';border-top:1px solid var(--border)':''}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div>
-            <div style="font-size:14px;font-weight:600">${f.first} ${f.last}</div>
-            <div style="font-size:12px;color:var(--texts);margin-top:2px">${f.cert} · ${f.age}y ${f.sex||''}</div>
+            <div style="font-size:14px;font-weight:600">${escH(f.first)} ${escH(f.last)}</div>
+            <div style="font-size:12px;color:var(--texts);margin-top:2px">${escH(f.cert)} · ${escH(f.age)}y ${escH(f.sex||'')}</div>
             <div style="font-size:12px;color:var(--texts)">${f.mobile||''} ${f.aadhar?'· Aadhar: '+f.aadhar:''}</div>
           </div>
           <div style="text-align:right;flex-shrink:0;margin-left:8px">
@@ -117,9 +125,9 @@ function renderAnalytics(toggleHTML=''){
     });
     h+=`</div>`;
   }
-  if(topL.length){h+=`<div><div class="sl">Top locations</div>`;topL.forEach(([l,n])=>{h+=`<div class="ana-row" onclick="showDrill('location','${l}')"><div class="ana-info"><div class="ana-name">${l}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxL*100)}%;background:var(--blue)"></div></div></div><div class="ana-count">${n}</div><div style="color:var(--texts);font-size:18px">›</div></div>`});h+=`</div>`;}
+  if(topL.length){h+=`<div><div class="sl">Top locations</div>`;topL.forEach(([l,n])=>{h+=`<div class="ana-row" onclick="showDrill('location','${escH(jsq(l))}')"><div class="ana-info"><div class="ana-name">${escH(l)}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxL*100)}%;background:var(--blue)"></div></div></div><div class="ana-count">${n}</div><div style="color:var(--texts);font-size:18px">›</div></div>`});h+=`</div>`;}
   h+=`</div>`;
-  if(topS.length){h+=`<div class="sl">Footfall source</div>`;topS.forEach(([src,n])=>{h+=`<div class="ana-row"><div class="ana-info"><div class="ana-name">${src}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxS*100)}%;background:var(--green)"></div></div></div><div class="ana-count">${n}</div></div>`})}
+  if(topS.length){h+=`<div class="sl">Footfall source</div>`;topS.forEach(([src,n])=>{h+=`<div class="ana-row"><div class="ana-info"><div class="ana-name">${escH(src)}</div><div class="ana-bar"><div class="ana-fill" style="width:${Math.round(n/maxS*100)}%;background:var(--green)"></div></div></div><div class="ana-count">${n}</div></div>`})}
   // ── REVIEW CONVERSION TRACKING ──
   const revTasks=S.tasks.filter(t=>t.type==='Google Review');
   const revSent=revTasks.filter(t=>t.calledAt||t.status==='Done').length;
@@ -151,17 +159,17 @@ function renderAnalytics(toggleHTML=''){
   
   // Google Review Sent List
   const grAll=(S.tasks||[]).filter(t=>t.type==='Google Review'&&t.status==='Sent');
-  const grSent=filterPeriod(grAll.map(t=>({...t,ts:t.sentAt||t.createdAt})),S.period).sort((a,b)=>new Date(b.sentAt||b.createdAt)-new Date(a.sentAt||a.createdAt));
+  const grSent=filterPeriod(grAll.map(t=>({...t,ts:t.sentAt||t.calledAt||t.createdAt})),S.period).sort((a,b)=>parseTs(b.sentAt||b.calledAt||b.createdAt)-parseTs(a.sentAt||a.calledAt||a.createdAt));
   if(grSent.length>0){
     const grHtml=grSent.map((t,i)=>{
-      const daysAgo=Math.floor((Date.now()-new Date(t.sentAt||t.createdAt))/86400000);
+      const daysAgo=Math.floor((Date.now()-parseTs(t.sentAt||t.calledAt||t.createdAt))/86400000);
       const daysLabel=daysAgo===0?'Today':daysAgo===1?'1d ago':daysAgo+'d ago';
       const amtLabel=t.amount?'\u20B9'+parseInt(t.amount).toLocaleString('en-IN'):'\u2014';
       const complaint=(t.complaint||t.detail||'').replace('Review link sent \u00B7 ','').split(' \u00B7 ')[0]||'\u2014';
       const resendMsg=encodeURIComponent('Hi '+t.name+'! Just a gentle reminder \u2014 we\'d love your review at '+CFG.DR_NAME+'\'s Clinic!\n\n'+CFG.REVIEW+'\n\nThank you!');
       const bt=i>0?'border-top:0.5px solid var(--border)':'';
       return `<div style="display:grid;grid-template-columns:1fr 68px 52px 60px;gap:6px;padding:9px 12px;align-items:center;${bt}">
-        <div><div style="font-size:13px;font-weight:700;color:var(--text)">${t.name}</div><div style="font-size:11px;color:var(--texts)">${complaint}</div></div>
+        <div><div style="font-size:13px;font-weight:700;color:var(--text)">${escH(t.name)}</div><div style="font-size:11px;color:var(--texts)">${escH(complaint)}</div></div>
         <div style="font-size:13px;font-weight:600;color:var(--greend)">${amtLabel}</div>
         <div style="font-size:11px;font-weight:${daysAgo>7?700:400};color:${daysAgo>7?'var(--amber)':'var(--texts)'}">${daysLabel}</div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
@@ -222,19 +230,19 @@ function renderPatientDirectory(){
 
   const total = Object.keys(map).length;
   el.innerHTML = patients.length === 0
-    ? `<div class="empty" style="padding:24px">No patients match "${q}"</div>`
+    ? `<div class="empty" style="padding:24px">No patients match "${escH(q)}"</div>`
     : patients.map(p => {
         const v = visits[p.mobile]||1;
         const lastDate = (p.ts||'').substring(0,10);
         const daysAgo = Math.floor((Date.now()-new Date(lastDate))/86400000);
         const daysLabel = daysAgo===0?'Today':daysAgo===1?'Yesterday':daysAgo+'d ago';
         const totalRev = S.patients.filter(x=>x.mobile===p.mobile).reduce((s,x)=>s+(parseInt(x.amount)||0),0);
-        return `<div class="tc" style="margin-bottom:8px;cursor:pointer" onclick="showP360ByMob('${p.mobile}','${p.first} ${p.last}')">
+        return `<div class="tc" style="margin-bottom:8px;cursor:pointer" onclick="showP360ByMob('${p.mobile}','${escH(p.first)} ${escH(p.last)}')">
           <div class="tc-top">
             <div>
-              <div class="tc-name">${p.first} ${p.last}</div>
-              <div class="tc-det">${p.mobile} · ${p.location||'—'}</div>
-              <div class="tc-det" style="margin-top:2px;color:var(--texts)">${p.complaint||'—'}</div>
+              <div class="tc-name">${escH(p.first)} ${escH(p.last)}</div>
+              <div class="tc-det">${p.mobile} · ${escH(p.location||'—')}</div>
+              <div class="tc-det" style="margin-top:2px;color:var(--texts)">${escH(p.complaint||'—')}</div>
             </div>
             <div style="text-align:right;flex-shrink:0">
               <div style="font-size:11px;color:var(--texts)">${daysLabel}</div>
@@ -256,13 +264,14 @@ function showP360(pid){
 }
 
 function showP360ByMob(mobile, nameHint=''){
-  if(!mobile)return;
-  let visits=S.patients.filter(x=>x.mobile&&x.mobile===mobile)
+  if(!mobile&&!nameHint)return;                       // a patient with NO mobile is opened by NAME
+  let visits=S.patients.filter(x=>mobile?(x.mobile&&x.mobile===mobile):!x.mobile)
     .sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
   // the card is for ONE person: people (a family) can share a mobile number
   const _nk=nameHint?pNameKey({first:String(nameHint).split(' ')[0],last:String(nameHint).split(' ').slice(1).join(' ')}):'';
   const _mine=_nk?visits.filter(x=>pNameKey(x)===_nk):[];
   const _byName=_mine.length>0;if(_byName)visits=_mine;
+  if(!mobile&&!_byName){toast('No history found for '+nameHint);return}
   const _ok=x=>!_byName||pNameKey(x)===_nk;
   const appt=S.appointments.find(a=>a.mobile===mobile&&a.status!=='Cancelled'&&_ok(a));
   const p=visits[0]||{
@@ -290,14 +299,14 @@ function showP360ByMob(mobile, nameHint=''){
   const consultRev=visits.reduce((s,v)=>s+(parseInt(v.amount)||0),0);
   const fitRev=fitCerts.reduce((s,f)=>s+(parseInt(f.amount)||0),0);
   const totalRev=consultRev+fitRev;
-  const waFu=mobile?waLink(mobile,`Hi ${p.first}! Reminder for your follow-up with '+CFG.NAME+'. Please call us. 🏥`):'';
-  const waRev=mobile?waLink(mobile,`Hi ${p.first}! Hope you're feeling better. We'd love a review — it helps others find us. 🙏
+  const waFu=mobile?waLink(mobile,`Hi ${escH(p.first)}! Reminder for your follow-up with '+CFG.NAME+'. Please call us. 🏥`):'';
+  const waRev=mobile?waLink(mobile,`Hi ${escH(p.first)}! Hope you're feeling better. We'd love a review — it helps others find us. 🙏
 ${CFG.REVIEW}`):'';
 
   let h=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
-    <div class="av" style="background:${bg};color:${tc};width:48px;height:48px;font-size:16px">${initials(p.first,p.last)}</div>
-    <div style="flex:1"><div style="font-size:17px;font-weight:700">${p.first} ${p.last}</div>
-    <div style="font-size:13px;color:var(--texts)">${[mobile,p.location].filter(Boolean).join(' · ')}</div></div>
+    <div class="av" style="background:${bg};color:${tc};width:48px;height:48px;font-size:16px">${escH(initials(p.first,p.last))}</div>
+    <div style="flex:1"><div style="font-size:17px;font-weight:700">${escH(p.first)} ${escH(p.last)}</div>
+    <div style="font-size:13px;color:var(--texts)">${escH([mobile,p.location].filter(Boolean).join(' · '))}</div></div>
     ${p.isRepeat?'<span class="badge b-red">↩ Repeat</span>':'<span class="badge b-blue">New</span>'}
   </div>
   <div class="stats3" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:12px">
@@ -306,7 +315,7 @@ ${CFG.REVIEW}`):'';
     <div class="sbox" style="padding:12px"><div class="sbox-n" style="font-size:24px">${upcoming.length}</div><div class="sbox-l">Upcoming</div></div>
   </div>`;
 
-  h+=fuOthersHtml(mobile,p);      // who else uses this number
+  h+=mobile?fuOthersHtml(mobile,p):'';      // who else uses this number (not for people with no number)
   h+=fuCardHtml(visits);          // follow-up: see it, set it, change it
 
   // Visit breakdown bars
@@ -334,7 +343,7 @@ ${CFG.REVIEW}`):'';
     h+=`<div style="background:var(--bluel);border:1px solid var(--bluem);border-radius:var(--rl);padding:14px;margin-bottom:10px">
       <div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:3px">Upcoming appointment</div>
       <div style="font-size:16px;font-weight:700;color:var(--blue)">${fmtDateSh(a.date)} · ${CFG.SL[a.slot]||a.slot}</div>
-      <div style="font-size:13px;color:var(--blue);margin-bottom:10px">${a.reason} · ${a.status}</div>
+      <div style="font-size:13px;color:var(--blue);margin-bottom:10px">${escH(a.reason)} · ${a.status}</div>
       <div style="display:flex;gap:7px;flex-wrap:wrap">
         <button class="btn bgr bsm" onclick="updApptSt('${a.id}','Confirmed')">✓ Confirmed</button>
         <button class="btn bam bsm" onclick="openRs('${a.id}')">Reschedule</button>
@@ -352,7 +361,7 @@ ${CFG.REVIEW}`):'';
 
   if(isHereNow){
     // Patient is already in queue today — show go to queue
-    h+=`<button class="btn br bfl" style="min-height:50px;font-size:15px" onclick="gotoTab('queue')">👤 ${p.first} is already in queue →</button>`;
+    h+=`<button class="btn br bfl" style="min-height:50px;font-size:15px" onclick="gotoTab('queue')">👤 ${escH(p.first)} is already in queue →</button>`;
   } else if(hasApptToday){
     // Has appointment today — show check-in button
     const todayAppt = upcoming.find(a=>a.date===todayStr());
@@ -375,12 +384,13 @@ ${CFG.REVIEW}`):'';
   </div>`;
 
   h+=`</div>`;
+  try{const _lv=lastVisitOfPerson(visits[0]||{});if(_lv)h+=`<div style="background:#fff;border-radius:var(--rl);padding:12px 14px;margin-bottom:12px;border:0.5px solid var(--border)">${lastVisitPanelHtml(_lv,true)}</div>`}catch(e){}
   if(visits[0]&&visits[0].status==='In Room') h+=`<button class="btn bgrs bfl" style="margin-bottom:12px" onclick="openUpdateM('${visits[0].id}')">✓ Done — check out →</button>`;
 
   // Complete history timeline
   const typeBadge={Consultation:'b-red',Followup:'b-blue','Follow-up':'b-blue',Medicine:'b-green',Inquiry:'b-amber','Fitness Cert':'b-blue'};
   const allTouchpoints=[
-    ...visits.map(v=>({ts:v.ts,type:v.type||'Consultation',detail:v.complaint||'—',sub:[(v.notes&&v.type!=='Inquiry')?('💊 '+v.notes):'',v.doctorNote||''].filter(Boolean).join(' · '),amount:v.amount,status:v.status})),
+    ...visits.map(v=>({ts:v.ts,type:v.type||'Consultation',visit:v,detail:v.complaint||'—',sub:[(v.notes&&v.type!=='Inquiry')?('💊 '+v.notes):'',v.doctorNote||''].filter(Boolean).join(' · '),amount:v.amount,status:v.status})),
     ...inquiries.map(i=>({ts:i.ts,type:'Inquiry',detail:i.query||i.detail||'—',sub:i.notes||'',amount:'',status:i.status||''})),
     ...fitCerts.map(f=>({ts:f.ts,type:'Fitness Cert',detail:f.cert,sub:f.payStatus||'',amount:f.amount,status:f.status})),
   ].sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));
@@ -397,8 +407,8 @@ ${CFG.REVIEW}`):'';
               <span class="badge ${tb}" style="font-size:10px">${v.type}</span>
               <span style="font-size:11px;color:var(--texts)">${v.ts?v.ts.split(',')[0]:''}</span>
             </div>
-            <div style="font-size:14px;font-weight:500">${v.detail}</div>
-            ${v.sub?`<div style="font-size:12px;color:var(--texts);margin-top:2px">${v.sub}</div>`:''}
+            <div style="font-size:14px;font-weight:500">${escH(v.detail)}</div>
+            ${v.visit?visitBodyHtml(v.visit):(v.sub?`<div style="font-size:12px;color:var(--texts);margin-top:2px">${escH(v.sub)}</div>`:'')}
           </div>
           <div style="text-align:right;flex-shrink:0;margin-left:8px">
             ${v.amount?`<div style="font-size:13px;font-weight:600;color:var(--greend)">${fmtRev(v.amount)}</div>`:''}
@@ -514,29 +524,31 @@ async function syncPatientsTab(){
 function showDrill(type,label){
   pushScr('scr-drill');
   document.getElementById('drill-title').textContent=label;
-  document.getElementById('drill-bc').innerHTML=`<span onclick="goBack()">Analytics</span> › <span>${label}</span>`;
+  document.getElementById('drill-bc').innerHTML=`<span onclick="goBack()">Analytics</span> › <span>${escH(label)}</span>`;
   const pts=filterPeriod(S.patients,S.period);
   let filtered=pts;
   if(type==='repeat')filtered=pts.filter(p=>p.isRepeat);
   if(type==='new')filtered=pts.filter(p=>!p.isRepeat);
   if(type==='complaint')filtered=pts.filter(p=>p.complaint.toLowerCase().trim()===label.toLowerCase());
   if(type==='location')filtered=pts.filter(p=>p.location.trim()===label);
+  if(type==='meds')filtered=pts.filter(p=>S.disp.some(d=>d.visitId===p.id));
+  if(type==='courier')filtered=pts.filter(p=>S.disp.some(d=>d.visitId===p.id&&d.courier&&d.cstatus!=='Dismissed'));
   document.getElementById('drill-cnt').innerHTML=filtered.length?filtered.map(p=>{
       const live=S.patients.find(x=>x.id===p.id)||p;
       const st=live.status;
       const sc={Waiting:'b-amber','Call In':'b-blue','In Room':'b-green','Checked Out':'b-grey',Done:'b-grey'}[st]||'b-grey';
       const amtHtml=live.amount?`<span style="font-size:var(--fs-sm);color:var(--texts)"> · ${fmtRev(live.amount)}</span>`:'';
-      const noteHtml=live.doctorNote?`<div class="qc-note">${live.doctorNote}${live.amount?' · '+fmtRev(live.amount):''}</div>`:'';
+      const noteHtml=live.doctorNote?`<div class="qc-note">${escH(live.doctorNote)}${live.amount?' · '+fmtRev(live.amount):''}</div>`:'';
       return `<div class="qc" onclick="showP360('${live.id}')">
         <div class="qc-top">
           <div>
-            <div class="qc-name">${live.first} ${live.last}</div>
-            <div class="qc-meta">${[live.location,live.time].filter(Boolean).join(' · ')}</div>
+            <div class="qc-name">${escH(live.first)} ${escH(live.last)}</div>
+            <div class="qc-meta">${escH([live.location,live.time].filter(Boolean).join(' · '))}</div>
           </div>
           <span class="badge ${sc}">${st}</span>
         </div>
-        <div class="qc-cc">${live.complaint||''}</div>
-        ${noteHtml}
+        <div class="qc-cc">${escH(live.complaint||'')}</div>
+        ${noteHtml}${(type==='meds'||type==='courier')&&window.dispLine?dispLine(live.id,type==='courier'):''}
       </div>`;
     }).join(''):`<div class="empty"><div class="empty-ic">🔍</div><p>No patients found</p></div>`;
 }

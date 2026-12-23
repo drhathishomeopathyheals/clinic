@@ -5,11 +5,12 @@
   const KEY='zalak_outbox';
   const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}};
   const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}};
-  const keyOf=i=>i.kind==='append'?('A|'+i.tab+'|'+String(i.row[0])):i.kind==='put'?('P|'+i.tab+'|'+i.cell):('U|'+i.tab+'|'+i.keyVal);
+  const keyOf=i=>i.kind==='append'?('A|'+i.tab+'|'+String(i.row[0])):i.kind==='put'?('P|'+i.tab+'|'+i.cell):i.kind==='act'?('X|'+i.action+'|'+String((i.params&&(i.params.visitId||i.params.opId))||'')):('U|'+i.tab+'|'+i.keyVal);
   const clock=ts=>{const d=new Date(ts);const h=d.getHours();return ((h%12)||12)+':'+String(d.getMinutes()).padStart(2,'0')+(h>=12?' pm':' am')};
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function label(i){
     try{
+      if(i.kind==='act')return i.label||('Stock: '+i.action);
       if(i.kind==='append'){const r=i.row,nm=((r[2]||'')+' '+(r[3]||'')).trim();
         if(i.tab===CFG.TABS.c)return 'Visit: '+nm+(r[7]?' · '+r[7]:'');
         if(i.tab===CFG.TABS.a)return 'Appointment: '+nm+' · '+(r[6]||'')+' '+(r[7]||'');
@@ -40,6 +41,12 @@
   window.outboxDoneAppend=(tab,id)=>{const k='A|'+tab+'|'+id,a=load(),n=a.filter(x=>x.key!==k);if(n.length!==a.length){save(n);bar();if(document.getElementById('ob-modal'))render()}};
   window.outboxDonePut=(tab,cell)=>{const k='P|'+tab+'|'+cell,a=load(),n=a.filter(x=>x.key!==k);if(n.length!==a.length){save(n);bar();if(document.getElementById('ob-modal'))render()}};
   async function run(rec){
+    if(rec.kind==='act'){                       // a stock action: the script recognises a repeat (same visit / same operation id) and does nothing twice
+      let d=null;try{d=await _fx(_u(Object.assign({action:rec.action},rec.params)))}catch(e){d=null}
+      if(d&&d.success)return{ok:true};
+      if(d&&d.error&&!/lock|timed out|too many|auth|locked/i.test(String(d.error)))return{ok:false,blocked:true,msg:'refused by the sheet: '+d.error};
+      return{ok:false,msg:'could not reach the sheet'};
+    }
     if(rec.kind==='append'){
       const r=await shAppend(rec.tab,rec.row,{noQueue:true});
       if(!(r&&r.success))return{ok:false,msg:'could not reach the sheet'};

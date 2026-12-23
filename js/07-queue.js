@@ -37,8 +37,8 @@ function renderQueue(){
 function queueCard(p,st){
   const sc={Waiting:'b-amber','Call In':'b-blue','In Room':'b-green','Checked Out':'b-grey',Done:'b-grey'}[st]||'b-grey';
   const hint={'Call In':'On the way to you…','In Room':'Currently consulting','Checked Out':'Checked out ✓','Done':'','Waiting':''}[st];
-  const medsHtml=(p.notes&&p.type!=='Inquiry')?`<div class="qc-note" style="color:var(--blue)">💊 ${String(p.notes).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`:'';
-  const noteHtml=p.doctorNote?`<div class="qc-note">${p.doctorNote}${p.amount?' · '+fmtRev(p.amount):''}</div>`:'';
+  const medsHtml=(p.notes&&p.type!=='Inquiry')?`<div class="qc-note" style="color:var(--blue)">📝 ${String(p.notes).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`:'';
+  const noteHtml=p.doctorNote?`<div class="qc-note">${escH(p.doctorNote)}${p.amount?' · '+fmtRev(p.amount):''}</div>`:'';
   let btn='';
   if(st==='Waiting')btn=`<button class="qc-btn qcb-red" onclick="event.stopPropagation();updateSt('${p.id}','Call In')">Call in →</button>`;
   if(st==='Call In'){
@@ -51,9 +51,9 @@ function queueCard(p,st){
   if(st==='Done'&&p.paymentCollected)btn=`<div style="margin-top:8px"><span class="badge b-green">${fmtRev(p.amount)} ✓ collected</span></div>`;
   return`<div class="qc ${st==='Call In'?'ci':st==='In Room'?'ir':st==='Done'?'dn':''}" onclick="showP360('${p.id}')">
     <div class="qc-top"><div>${p.isAppt&&p.apptTime?p.apptTime?`<span class="badge b-blue" style="margin-bottom:4px;display:inline-flex">📅 ${CFG.SL[p.apptTime]||p.apptTime}</span><br>`:``:''}${p.isRepeat?'<span class="badge b-amber" style="margin-bottom:4px;display:inline-flex">↩ Repeat</span><br>':''}
-    <div class="qc-name">${escH(p.first)} ${escH(p.last)}</div><div class="qc-meta">${[p.location,p.time].filter(Boolean).join(' · ')}</div></div>
+    <div class="qc-name">${escH(p.first)} ${escH(p.last)}</div><div class="qc-meta">${escH([p.location,p.time].filter(Boolean).join(' · '))}</div></div>
     <span class="badge ${sc}">${st}</span></div>
-    <div class="qc-cc">${p.complaint}</div>
+    <div class="qc-cc">${escH(p.complaint)}</div>
     ${medsHtml}${noteHtml}${hint?`<div class="qc-hint">${hint}</div>`:''}
     ${btn}
   </div>`;
@@ -86,6 +86,8 @@ async function saveUpdate(){
   if(S._saveInProgress){hideSpinner();return;}
   const p=S.patients.find(x=>x.id===_uid);if(!p){hideSpinner();return;}
   const note=document.getElementById('um-note').value.trim();
+  const ccNew=(document.getElementById('um-cc')?.value||'').trim();
+  const notesNew=(document.getElementById('um-notes')?.value||'').trim();
   const amt=document.getElementById('um-amt').value.trim();
   const fu=(document.getElementById('um-fu-date')?.value||'').trim();
   const payMode=document.querySelector('#tg-pay .to.on')?.dataset.v||'collected';
@@ -102,6 +104,11 @@ async function saveUpdate(){
     if(umErr){umErr.textContent='⚠️ The follow-up date must be tomorrow or later';umErr.style.display='block';}
     document.getElementById('um-fu-date')?.focus();hideSpinner();return;
   }
+  // the amount is WHOLE RUPEES in digits: "1e3" or "500.75" are refused (they would be misread as ₹1 / ₹500 in the totals)
+  if(amt&&!/^\d+$/.test(amt)){
+    if(umErr){umErr.textContent='⚠️ Enter the amount in whole rupees, digits only (no decimals, commas or letters)';umErr.style.display='block';}
+    document.getElementById('um-amt')?.focus();hideSpinner();return;
+  }
   // Warn if payment collected but no amount
   if(payMode==='collected'&&(!amt||parseInt(amt)<=0)){
     if(umErr){umErr.textContent='⚠️ Enter the amount collected — must be more than ₹0';umErr.style.display='block';}
@@ -114,13 +121,20 @@ async function saveUpdate(){
   }
 
   // ── All validation passed — now lock and save ──
+  // the doctor sees a separate confirmation form first (medicines, stock effect, payment, follow-up, courier); "Proceed and Close" comes back here
+  if(!S._coConfirmed){hideSpinner();coOpenConfirm({p,note,amt,fu,fuMode,payMode});return;}
+  S._coConfirmed=false;
+  const _co=(S._co&&S._co.pid===p.id)?S._co:null;
+  const _lines=_co&&_co.lines?_co.lines.filter(l=>l.qty>0):[];
+  const _final=(_co&&_co.final)||{mode:'No',flags:[],addr:''};
+  const _medSummary=_lines.map(l=>l.name+' ×'+l.qty).join('; ');
   S._saveInProgress=true;
   const saveBtn=document.querySelector('#update-mov button[onclick*="saveUpdate"]');
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving…';}
 
   // ── Optimistic UI update ──
   p.status='Checked Out';
-  p.doctorNote=note;
+  p.doctorNote=note;if(ccNew)p.complaint=ccNew;p.notes=notesNew;                // this visit's own complaint / notes / typed medicines are saved with it
   p.amount=amt;
   p.followup=fuMode==='none'?'none':fu;
   p.paymentCollected=payMode==='collected'&&!!amt||payMode==='notneeded';
@@ -129,13 +143,13 @@ async function saveUpdate(){
   if(saveBtn){saveBtn.disabled=false;saveBtn.textContent='✓ Confirm & check out';}
   S._saveInProgress=false;
   renderAll();updateBadges();
-  const toastMsg=payMode==='notneeded'?`✓ ${p.first} checked out — no payment`:`✅ ${p.first} checked out — ₹${parseInt(amt).toLocaleString('en-IN')} received`;
+  const toastMsg=payMode==='notneeded'?`✓ ${escH(p.first)} checked out — no payment`:`✅ ${escH(p.first)} checked out — ₹${parseInt(amt).toLocaleString('en-IN')} received`;
   hideSpinner();
   toast(toastMsg);
 
   // ── Background sheet save ──
   if(p.rowIdx){   // each tab has its own schema: never write consultation columns into Inquiries / MedicineCollection
-    if(p.tab===CFG.TABS.c)shPutRow(p.tab,p.rowIdx,{J:'Checked Out',K:note,L:amt,M:p.followup});
+    if(p.tab===CFG.TABS.c)shPutRow(p.tab,p.rowIdx,Object.assign({J:'Checked Out',K:note,L:amt,M:p.followup,I:notesNew},ccNew?{H:ccNew}:{}));
     else if(p.tab===CFG.TABS.m)shPutRow(p.tab,p.rowIdx,{H:amt});
     else if(p.tab===CFG.TABS.i)shPutRow(p.tab,p.rowIdx,{I:'yes'});
   }
@@ -148,7 +162,7 @@ async function saveUpdate(){
     const cid=uid();
     const crow=[cid,p.ts,p.first,p.last||'',p.mobile,p.location||'',
       p.type==='Inquiry'?'Inquiry Patient':'Medicine Collection',
-      p.complaint||'','','Checked Out',note,amt,p.followup||'',
+      p.complaint||'',notesNew||'','Checked Out',note,amt,p.followup||'',
       '','','',p.source||'',''];
     shAppend(CFG.TABS.c,crow).then(r=>{if(r&&r.rowIdx)p.rowIdx=r.rowIdx;});
     // the visit now lives in Consultations: the in-memory record BECOMES that row (same id), so a refresh never shows it twice
@@ -156,21 +170,14 @@ async function saveUpdate(){
   }
 
   // ── Follow-up: the doctor picked a DATE; one reminder call is set for the day before (no appointment slot is blocked) ──
+  if(_lines.length)coDispense(p,_lines,_final);       // the script subtracts the stock, once; a dropped connection is kept in the "Not saved yet" list
+  S._co=null;
+  try{reviewMaybeCreate(p)}catch(e){}          // first follow-up visit: ask for a Google review in CFG.REVIEW_AFTER_DAYS days (once per person)
   try{fuStale(p,'Done')}catch(e){}   // and any reminder another phone created a moment ago (compared with this screen AFTER the read, so the one being created now is never touched)
   fuOpenTasks(p).forEach(t=>fuClose(t,'Done'));      // any older reminder for this patient is no longer needed: they have just been seen
   if(fu&&fuMode==='needed'){
     const ft=fuMakeTask(p,fu);
     if(!ft)setTimeout(()=>toast('📅 Follow-up date saved — no mobile number, so no reminder call was created',4200),900);
-    // Google review nudge for meaningful visits
-    if((parseInt(amt)||0)>=300&&p.mobile){
-      const rt={id:uid(),createdAt:nowTs(),due:todayStr(CFG.FOLLOWUP_DEFAULT_DAYS*2),type:'Google Review',
-        name:`${p.first} ${p.last}`,mobile:p.mobile,
-        detail:`15 days after ${p.complaint}`,status:'Pending',
-        linkedAppt:'',linkedVisit:p.id,retryCount:0,actionHistory:'',
-        resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
-      S.tasks.push(rt);
-      shAppend(CFG.TABS.t,[rt.id,rt.createdAt,rt.due,rt.type,rt.name,rt.mobile,rt.detail,rt.status,'Both','',rt.linkedVisit,0,'','','No',0,'']).then(r=>{if(r&&r.rowIdx)rt.rowIdx=r.rowIdx});
-    }
   }
 }
 
@@ -179,7 +186,7 @@ function updateSt(pid,ns){
   p.status=(p.status||'').trim(); // ensure no whitespace from sheet
   if(!VTRANS[p.status]?.includes(ns))return;
   p.status=ns;renderAll();updateBadges();
-  const msgs={'Call In':`📢 ${p.first} called in`,'In Room':`🚪 ${p.first} now in room`,'Checked Out':`✅ ${p.first} checked out`,'Done':`✓ ${p.first} done`};
+  const msgs={'Call In':`📢 ${escH(p.first)} called in`,'In Room':`🚪 ${escH(p.first)} now in room`,'Checked Out':`✅ ${escH(p.first)} checked out`,'Done':`✓ ${escH(p.first)} done`};
   if(msgs[ns])toast(msgs[ns]);
   haptic();
   if(p.rowIdx&&p.tab===CFG.TABS.c)shPut(p.tab,`J${p.rowIdx}`,ns);   // column J is Status ONLY in Consultations (it is Notes in Inquiries)
@@ -203,6 +210,7 @@ function lastVisitMap(patients){
 function dismissLapsed(mobile){
   // Use a separate dismissed set — does NOT affect followup field
   S.lapsedDismissed.add(mobile);
+  try{const lv=lastVisitMap(S.patients)[mobile];const key=mobile+'|'+(lv?lapsedYmd(lv.date):'');const d=JSON.parse(localStorage.getItem('lapsedDismissed')||'[]');if(d.indexOf(key)<0){d.push(key);localStorage.setItem('lapsedDismissed',JSON.stringify(d))}}catch(e){}      // remembered on this phone until that person visits again
   hideSpinner();toast(`✓ Removed from win-back list`);
   renderAll();
 }

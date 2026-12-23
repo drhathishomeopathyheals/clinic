@@ -11,13 +11,15 @@ async function loadAll(){
   if(S.demoMode)return;
   try{
     // the medicine tab is read TOGETHER with the others, so the screen is never shown half-loaded (medicine-only patients missing for a moment)
-    const[cr,ar,tr,ir,mr0]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i),shRead(CFG.TABS.m)]);
+    const[cr,ar,tr,ir,mr0,sr0,dr0]=await Promise.all([shRead(CFG.TABS.c),shRead(CFG.TABS.a),shRead(CFG.TABS.t),shRead(CFG.TABS.i),shRead(CFG.TABS.m),shRead(CFG.TABS.med),shRead(CFG.TABS.disp)]);
     // a save started/finished while we were reading -> this snapshot may be stale: discard it and retry shortly
     if(window.__pendingWrites>0||window.__lastWriteAt>_started){setTimeout(()=>window.loadAll(),3000);return false;}
     // the medicine tab is handled on its own: if it could not be read, what is on screen stays (below) - it never blocks the other tabs
     const medFailed=window.__failedTabs.has(CFG.TABS.m);window.__failedTabs.delete(CFG.TABS.m);
+    const stockFailed=window.__failedTabs.has(CFG.TABS.med)||window.__failedTabs.has(CFG.TABS.disp);window.__failedTabs.delete(CFG.TABS.med);window.__failedTabs.delete(CFG.TABS.disp);   // the stock tabs never block the rest
     // some tab could not be read at all: keep what is on screen, never wipe it because of a network hiccup
     if(window.__failedTabs.size)return false;
+    if(window.stockLoad)stockLoad(sr0,dr0,stockFailed);          // the medicine list, stock and dispensing history
     
     {   // cr: a successful read that returned nothing means the sheet is EMPTY, so the screen is cleared
       // Remember any patients added this session not yet in sheet
@@ -28,7 +30,7 @@ async function loadAll(){
         first:_T(r[2]),last:_T(r[3]),mobile:String(r[4]||''),location:_T(r[5]),
         ptype:r[6]||'New Patient',complaint:_T(r[7]),notes:_T(r[8]),
         status:(r[9]||'Waiting').trim(),doctorNote:_T(r[10]),amount:r[11]||'',
-        followup:fuNorm(r[12]),isAppt:r[14]==='Yes',apptTime:(()=>{const v=normTime(r[15]);const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:normDate(r[17]),
+        followup:fuNorm(r[12]),isAppt:r[14]==='Yes',apptTime:(()=>{const v=normTime(r[15]);const m=v.match(/(\d{1,2}:\d{2})/);if(!m)return '';const[h,mi]=m[1].split(':');const hh=parseInt(h);return(hh<6||hh>22)?'':m[1];})(),dob:normDate(r[17]),sex:_T(r[18]),age:(r[19]==null?'':String(r[19]).trim()),
         source:_T(r[16]),time:fmtTime(r[1]),type:'Consultation',
         paymentCollected:(r[9]||'').trim()==='Checked Out'||(r[9]||'').trim()==='Done'&&!!(r[11]&&r[11]!='')
       }));
@@ -178,17 +180,13 @@ function updateBadges(){
   document.querySelectorAll('[id^="nb-q"]').forEach(qEl=>{qEl.style.display=qCount>0?'flex':'none';qEl.textContent=qCount;});   // every nav copy, not just the first with this id
 
   // Briefing badge: overdue tasks + unclosed visits + payments pending
-  const tasks=S.tasks.filter(t=>
-    (t.status==='Pending'||t.status==='No Answer')&&
-    t.status!=='Done'&&t.due<=today&&
-    t.type!=='Google Review'&&t.type!=='No show'&&t.type!=='Doctor Review'
-  ).length;
+  const tasks=window.briefingCallsCount?briefingCallsCount():0;       // the SAME rules as the Briefing's Calls section (appointment confirmations + call tasks, nothing hidden is counted)
   const unclosed=S.patients.filter(p=>p.status==='In Room'||p.status==='Call In').length;
   const payments=S.patients.filter(p=>{
-    if(!((p.status==='Done'||p.status==='Checked Out')&&p.amount&&!p.paymentCollected))return false;
+    if(!(p.status==='Done'&&p.amount&&!p.paymentCollected))return false;         // same rule as the Briefing (Checked Out = already paid)
     try{const d=parseTs(p.ts||'');const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`===today;}catch(e){return false;}
   }).length;
-  const brCount=tasks+unclosed+payments;
+  const brCount=tasks+unclosed+payments+(window.stockBadgeCount?stockBadgeCount():0);
   document.querySelectorAll('[id^="nb-br"]').forEach(brEl=>{brEl.style.display=brCount>0?'flex':'none';brEl.textContent=brCount;});
 }
 
@@ -251,15 +249,15 @@ function setupPAC(inputId, opts){
     results.forEach(p => {
       const [bg,tc] = avColor(p.first);
       h += `<div class="pac-item" onclick="pacSelect('${opts.dropId}','${p.id}')">
-        <div class="pac-av" style="background:${bg};color:${tc}">${initials(p.first,p.last)}</div>
-        <div><div class="pac-nm">${p.first} ${p.last}</div>
-        <div class="pac-det">${p.mobile||''}${p.location?' · '+p.location:''}${p.complaint?' · '+p.complaint.substring(0,30):''}</div></div>
+        <div class="pac-av" style="background:${bg};color:${tc}">${escH(initials(p.first,p.last))}</div>
+        <div><div class="pac-nm">${escH(p.first)} ${escH(p.last)}</div>
+        <div class="pac-det">${p.mobile||''}${escH(p.location)?' · '+escH(p.location):''}${p.complaint?' · '+escH(p.complaint.substring(0,30)):''}</div></div>
       </div>`;
     });
     if(isNum && q.length === 10 && !results.length){
-      h += `<div class="pac-new" onclick="pacNew('${opts.dropId}','${q}')">➕ New patient — ${q}</div>`;
+      h += `<div class="pac-new" onclick="pacNew('${escH(jsq(opts.dropId))}','${escH(jsq(q))}')">➕ New patient — ${escH(q)}</div>`;
     } else if(results.length === 0){
-      h += `<div class="pac-new" onclick="pacNew('${opts.dropId}','${q}')">➕ Add as new patient</div>`;
+      h += `<div class="pac-new" onclick="pacNew('${escH(jsq(opts.dropId))}','${escH(jsq(q))}')">➕ Add as new patient</div>`;
     }
     drop.innerHTML = h;
     drop.style.display = 'block';

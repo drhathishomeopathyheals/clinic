@@ -1,5 +1,18 @@
 // 09-BRIEFING.JS
 
+
+// ONE definition of "what is in Calls to make today", used by the Briefing tab AND by the red badge, so the number on the tab always matches the cards inside.
+window.briefingCallsCount=function(){
+  if(!S.closedApptReminders)S.closedApptReminders=new Set();
+  const today=todayStr();
+  const todayAppts=S.appointments.filter(a=>a.date===today&&a.status!=='Cancelled'&&a.status!=='Completed'&&a.status!=='Confirmed'&&!S.closedApptReminders.has(a.id)&&!a.checkedIn);
+  const apptMobiles=new Set(todayAppts.map(a=>String(a.mobile))),apptIds=new Set(todayAppts.map(a=>a.id));
+  const tasks=S.tasks.filter(t=>(t.status==='Pending'||t.status==='No Answer')&&t.due<=today&&t.type!=='Google Review'&&t.type!=='Doctor Review'&&t.type!=='No show'&&!(window.COURIER_TASK_TYPES||[]).includes(t.type))
+    .filter(t=>{if(t.type==='Confirmation call'&&t.linkedAppt&&apptIds.has(t.linkedAppt))return false;if(t.type==='Confirmation call'&&apptMobiles.has(String(t.mobile)))return false;
+      if(t.detail?.toLowerCase().includes('no show'))return false;if(t.detail?.toLowerCase().includes('not visiting'))return false;return true});
+  return tasks.length+todayAppts.length;
+};
+const lapsedYmd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function renderBriefing(){
   if(showCallOutcome._retrying)showCallOutcome._retrying=false;
   const el=document.getElementById('briefing-cnt');if(!el)return;
@@ -38,7 +51,7 @@ function renderBriefing(){
     (!p.followup||p.followup==='')&&p.followup!=='none'&&
     tp.some(t=>t.id===p.id)  // only today's patients
   );
-  if(!S.lapsedDismissed)S.lapsedDismissed=new Set();
+  if(!S.lapsedDismissed){S.lapsedDismissed=new Set();try{JSON.parse(localStorage.getItem('lapsedDismissed')||'[]').forEach(k=>S.lapsedDismissed.add(k))}catch(e){}}
   const todayDate=new Date(today);
   const lastVisit=lastVisitMap(S.patients);
   const lapsed=Object.values(lastVisit).filter(({date,patient})=>{
@@ -46,7 +59,7 @@ function renderBriefing(){
     // Must be at least 45 days since last visit
     if(days<CFG.LAPSED_DAYS)return false;
     // Skip if already dismissed
-    if(S.lapsedDismissed.has(patient.mobile))return false;
+    if(S.lapsedDismissed.has(patient.mobile)||S.lapsedDismissed.has(patient.mobile+'|'+lapsedYmd(date)))return false;
     // Skip if they have an upcoming or today appointment
     if(S.appointments.some(a=>
       a.mobile===patient.mobile&&a.date>=today&&a.status!=='Cancelled'
@@ -96,8 +109,8 @@ function renderBriefing(){
       h+=`<div class="tc">
         <div class="tc-top">
           <div>
-            <div class="tc-name" onclick="showP360('${p.id}')">${p.first} ${p.last}</div>
-            <div class="tc-det">${statusLabel}${isOld?` · from ${(p.ts||'').split(',')[0]}`:''}</div>
+            <div class="tc-name" onclick="showP360('${p.id}')">${escH(p.first)} ${escH(p.last)}</div>
+            <div class="tc-det">${statusLabel}${isOld?` · from ${escH((p.ts||'').split(',')[0])}`:''}</div>
           </div>
           <span class="badge b-red">${p.status}</span>
         </div>
@@ -111,8 +124,8 @@ function renderBriefing(){
       h+=`<div class="tc">
         <div class="tc-top">
           <div>
-            <div class="tc-name" onclick="showP360('${p.id}')">${p.first} ${p.last}</div>
-            <div class="tc-det">${p.complaint||''} · Dr. note: ${p.doctorNote||'—'}</div>
+            <div class="tc-name" onclick="showP360('${p.id}')">${escH(p.first)} ${escH(p.last)}</div>
+            <div class="tc-det">${escH(p.complaint||'')} · Dr. note: ${escH(p.doctorNote||'—')}</div>
           </div>
           <span class="badge b-amber">₹${parseInt(p.amount).toLocaleString('en-IN')} to collect</span>
         </div>
@@ -125,8 +138,8 @@ function renderBriefing(){
   }
 
   // ══ SECTION 2: CALLS TODAY ════════════════════════════════════
-  if(todayAppts.length||allCallTasks.length){
-    h+=`<div class="bsec-hdr calls">📞 Calls to make today (${activeCallTasks.length+activeApptReminders.length})</div>`;
+  if(callsCount>0){                              // the heading counts the cards that are really shown (it used to count calls the cards then skipped)
+    h+=`<div class="bsec-hdr calls">📞 Calls to make today (${callsCount})</div>`;
     // Appointment confirmations first
     todayAppts.forEach(a=>{
       h+=briefingApptCard(a);
@@ -148,6 +161,7 @@ function renderBriefing(){
     });
   }
 
+  h+=window.courierPendingHtml?courierPendingHtml():'';
   // ══ SECTION 2a: COURIER PAYMENTS (due the day before dispatch; stays until resolved) ═══════════
   const courierTasks=S.tasks.filter(t=>(window.COURIER_TASK_TYPES||[]).includes(t.type)&&t.status==='Pending'&&t.due<=today);
   if(courierTasks.length){
@@ -162,10 +176,14 @@ function renderBriefing(){
       h+=`<div class="btc" id="btc-${t.id}">
         <div class="btc-top">
           <div>
-            <div class="btc-name">${t.name}</div>
-            <div class="btc-det">${t.detail||''}</div>
+            <div class="btc-name">${escH(t.name)}</div>
+            <div class="btc-det">${escH(t.detail||'')}</div>
           </div>
           <button class="btn bo bxs" onclick="dismissTask('${t.id}')">✓ Noted</button>
+        </div>
+        <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border)">
+          <div style="font-size:11px;color:var(--texts);margin-bottom:6px">Want this patient back? Pick a follow-up date: a reminder call is set for the day before.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" class="reopen-date" min="${todayStr(1)}" style="padding:6px 8px;border-radius:var(--r);border:1px solid var(--border);font-size:13px;font-family:inherit;color-scheme:light"><button class="btn bp bsm" onclick="closeTaskAction('${t.id}',true)">↩ Reopen for follow-up</button></div>
         </div>
       </div>`;
     });
@@ -184,7 +202,7 @@ function renderBriefing(){
         </div>
         <div style="padding:8px 0 4px">${noFu.map(p=>`
           <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--border)">
-            <div style="flex:1;font-size:13px;font-weight:600;cursor:pointer" onclick="showP360('${p.id}')">${p.first} ${p.last} <span style="font-weight:400;color:var(--texts)">· ${p.complaint||''}</span></div>
+            <div style="flex:1;font-size:13px;font-weight:600;cursor:pointer" onclick="showP360('${p.id}')">${escH(p.first)} ${escH(p.last)} <span style="font-weight:400;color:var(--texts)">· ${escH(p.complaint||'')}</span></div>
             <button class="btn bp bxs" style="padding:6px 12px;min-height:36px;white-space:nowrap" onclick="openFuPicker('${p.id}',{after:()=>renderBriefing()})">📅 Pick date</button>
             <button class="btn bsl bxs" style="padding:6px 10px;min-height:36px" onclick="fuNotNeeded('${p.id}');renderBriefing()">✕</button>
           </div>`).join('')}
@@ -206,8 +224,8 @@ function renderBriefing(){
         return`<div class="tc" style="margin-left:8px">
           <div class="tc-top">
             <div>
-              <div class="tc-name" onclick="showP360('${p.id}')">${p.first} ${p.last}</div>
-              <div class="tc-det">${p.complaint||''} · ${Math.round(days/7)} weeks ago</div>
+              <div class="tc-name" onclick="showP360('${p.id}')">${escH(p.first)} ${escH(p.last)}</div>
+              <div class="tc-det">${escH(p.complaint||'')} · ${Math.round(days/7)} weeks ago</div>
             </div>
           </div>
           <div class="tc-acts">
@@ -219,6 +237,8 @@ function renderBriefing(){
     }
   }
 
+  h+=window.stockRemindersHtml?stockRemindersHtml():'';
+  h+=window.reviewSectionHtml?reviewSectionHtml():'';
 // ══ SECTION 4: TOMORROW ══════════════════════════════════════
   if(tomorrowAppts.length){
     h+=`<div class="bsec-hdr tomorrow">🗓 Tomorrow (${tomorrowAppts.length} appointments)</div>`;
@@ -227,8 +247,8 @@ function renderBriefing(){
       h+=`<div class="tc" id="btmr-${a.id}">
         <div class="tc-top">
           <div>
-            <div class="tc-name" onclick="showApptDetail('${a.id}')" style="cursor:pointer">${CFG.SL[a.slot]||a.slot} · ${a.first} ${a.last}</div>
-            <div class="tc-det">${a.reason||'—'}</div>
+            <div class="tc-name" onclick="showApptDetail('${a.id}')" style="cursor:pointer">${CFG.SL[a.slot]||a.slot} · ${escH(a.first)} ${escH(a.last)}</div>
+            <div class="tc-det">${escH(a.reason||'—')}</div>
             <div class="cc-mob">📱 <a href="tel:${a.mobile}" style="color:var(--blue);font-weight:600">${fmtMob(a.mobile)}</a></div>
           </div>
           <span class="badge ${sc}">${a.status}</span>
@@ -272,13 +292,13 @@ function renderBriefing(){
 
 function briefingApptCard(a){
   const sc=a.status==='Confirmed'?'b-green':'b-amber';
-  const waMsg=a.mobile?waLink(a.mobile,`Hi ${a.first}! Confirming your appointment with '+CFG.NAME+' today at ${CFG.SL[a.slot]||a.slot}. See you! 📅`):''
+  const waMsg=a.mobile?waLink(a.mobile,`Hi ${escH(a.first)}! Confirming your appointment with '+CFG.NAME+' today at ${CFG.SL[a.slot]||a.slot}. See you! 📅`):''
   return`<div class="tc" id="btc-${a.id}">
     <div class="tc-top">
       <div>
-        <div class="tc-name" onclick="showApptDetail('${a.id}')">${CFG.SL[a.slot]||a.slot} · ${a.first} ${a.last}</div>
+        <div class="tc-name" onclick="showApptDetail('${a.id}')">${CFG.SL[a.slot]||a.slot} · ${escH(a.first)} ${escH(a.last)}</div>
         <div class="cc-mob">📱 <a href="tel:${a.mobile}">${fmtMob(a.mobile)}</a></div>
-        <div class="tc-det">${a.reason||''}${a.location?' · '+a.location:''}</div>
+        <div class="tc-det">${escH(a.reason||'')}${escH(a.location)?' · '+escH(a.location):''}</div>
       </div>
       <span class="badge ${sc}">${a.status}</span>
     </div>
@@ -361,7 +381,7 @@ function fuBookBtn(t){
   if(upcoming){
     return `<span class="badge b-green" style="font-size:11px">Booked ${fmtDateSh(upcoming.date)}</span>`;
   }
-  return `<button class="btn bbl bxs" onclick="actionTask('${t.id}','Booked');openBookM('${t.mobile}','${t.name.split(' ')[0]}','${t.name.split(' ').slice(1).join(' ')}')">Book slot</button>`;
+  return `<button class="btn bbl bxs" onclick="actionTask('${t.id}','Booked');openBookM('${t.mobile}','${escH(t.name.split(' ')[0])}','${escH(t.name.split(' ').slice(1).join(' '))}')">Book slot</button>`;
 }
 
 function taskCard(t){
@@ -373,8 +393,8 @@ function taskCard(t){
   return`<div class="tc ${cls}${isDone?' don':''}" id="tc-${t.id}">
     <div class="tc-top">
       <div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px"><span class="badge ${tc}">${t.type}</span>${t.retryCount>0?`<span style="font-size:11px;color:var(--texts)">· Tried ${t.retryCount}x</span>`:''} ${t.daysOverdue>0?`<span style="font-size:11px;color:var(--red)">· ${t.daysOverdue}d overdue</span>`:''} ${t.calledAt?`<span class="badge b-green">Called ✓</span>`:''}</div>
-      <div class="tc-name" onclick="showP360ByMob('${t.mobile}','${t.name}')">${t.name}</div>
-      <div class="tc-det">${t.detail}</div></div>
+      <div class="tc-name" onclick="showP360ByMob('${t.mobile}','${escH(t.name)}')">${escH(t.name)}</div>
+      <div class="tc-det">${escH(t.detail)}</div></div>
       ${t.mobile?`<a href="tel:${t.mobile}" class="btn br" style="width:36px;height:36px;padding:0;border-radius:8px;text-decoration:none;flex-shrink:0;font-size:17px" style="display:inline-flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>`:''}
     </div>
     <div class="tc-acts">
@@ -388,12 +408,12 @@ function taskCard(t){
 }
 
 function inquiryCallbackCard(t){
-  const waMsg=t.mobile?waLink(t.mobile,`Hi ${t.name.split(' ')[0]}! 🌿 You recently inquired at '+CFG.NAME+'. We'd love to help — would you like to book an appointment?`):'';
+  const waMsg=t.mobile?waLink(t.mobile,`Hi ${escH(t.name.split(' ')[0])}! 🌿 You recently inquired at '+CFG.NAME+'. We'd love to help — would you like to book an appointment?`):'';
   return`<div class="tc" id="tc-${t.id}">
     <div class="tc-top">
       <div>
-        <div class="tc-name">${t.name}</div>
-        <div class="tc-det">${t.detail||'General inquiry'}${t.mobile?' · '+t.mobile:''}</div>
+        <div class="tc-name">${escH(t.name)}</div>
+        <div class="tc-det">${escH(t.detail||'General inquiry')}${t.mobile?' · '+t.mobile:''}</div>
       </div>
       <span class="badge b-amber">${t.retryCount>0?'Retry '+t.retryCount:'Pending'}</span>
     </div>
@@ -447,15 +467,15 @@ function showApptCallOutcome(aid){
 }
 
 function apptTaskCard(a,when){
-  const waMsg=a.mobile?waLink(a.mobile,`Hi ${a.first}! Confirming your appointment with '+CFG.NAME+' ${when==='today'?'today':'tomorrow'} at ${CFG.SL[a.slot]||a.slot}. 📅`):'';
+  const waMsg=a.mobile?waLink(a.mobile,`Hi ${escH(a.first)}! Confirming your appointment with '+CFG.NAME+' ${when==='today'?'today':'tomorrow'} at ${CFG.SL[a.slot]||a.slot}. 📅`):'';
   const sc=a.status==='Confirmed'?'b-green':a.status==='Cancelled'?'b-grey':'b-amber';
   const ph=`<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'><path d='M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.79-1.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z'/></svg>`;
   const ch=`<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'><path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/></svg>`;
   return`<div class="tc">
   <div class="tc-top">
     <div>
-      <div class="tc-name" onclick="showApptDetail('${a.id}')">${a.slot} — ${a.first} ${a.last}</div>
-      <div class="tc-det">${a.reason||''}${a.mobile?' · '+a.mobile:''}</div>
+      <div class="tc-name" onclick="showApptDetail('${a.id}')">${a.slot} — ${escH(a.first)} ${escH(a.last)}</div>
+      <div class="tc-det">${escH(a.reason||'')}${a.mobile?' · '+a.mobile:''}</div>
     </div>
     <span class="badge ${sc}">${a.status}</span>
   </div>
@@ -486,12 +506,12 @@ function buildWaMsg(t){
     if(upcoming){
       // Already booked — confirmation message instead of refill nudge
       return waLink(t.mobile,
-        `Hi ${t.name.split(' ')[0]}! 🌿 Confirming your appointment with '+CFG.NAME+' on ${fmtDateSh(upcoming.date)} at ${CFG.SL[upcoming.slot]||upcoming.slot}. See you then! 📅`
+        `Hi ${escH(t.name.split(' ')[0])}! 🌿 Confirming your appointment with '+CFG.NAME+' on ${fmtDateSh(upcoming.date)} at ${CFG.SL[upcoming.slot]||upcoming.slot}. See you then! 📅`
       );
     }
     // Not booked — medicine refill nudge
     return waLink(t.mobile,
-      `Hi ${t.name.split(' ')[0]}! 🌿 Your homeopathy course from '+CFG.NAME+' should be finishing soon. Time to book your next appointment to continue your treatment. Call us or reply to book a slot! 🏥`
+      `Hi ${escH(t.name.split(' ')[0])}! 🌿 Your homeopathy course from '+CFG.NAME+' should be finishing soon. Time to book your next appointment to continue your treatment. Call us or reply to book a slot! 🏥`
     );
   }
   // original logic below:
@@ -528,7 +548,7 @@ async function confirmCallBack(days){
   if(t.rowIdx)await shPut(CFG.TABS.t,`H${t.rowIdx}`,'Done');
   const retry={id:uid(),createdAt:nowTs(),due:todayStr(days),type:'Follow-up call',
     name:t.name,mobile:t.mobile,
-    detail:`Rescheduled follow-up (${days}d): ${t.detail}`,
+    detail:`Rescheduled follow-up (${days}d): ${escH(t.detail)}`,
     status:'Pending',linkedAppt:'',linkedVisit:t.linkedVisit,
     retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:''};
   S.tasks.push(retry);
@@ -641,7 +661,7 @@ async function closeTask(tid){
     shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt);
   }
   // Chain 30-day review nudge when 15-day is marked Done
-  if(t.type==='Google Review'&&!t.detail?.startsWith('30-day')&&t.mobile){
+  if(false){          // (the old 30-day review chain is retired: a person is asked for a review once)
     const alreadyHas=S.tasks.some(x=>x.type==='Google Review'&&x.detail?.startsWith('30-day')&&x.mobile===t.mobile&&x.status==='Pending');
     if(!alreadyHas){
       const rt2={id:uid(),createdAt:nowTs(),due:todayStr(CFG.FOLLOWUP_DEFAULT_DAYS*2),type:'Google Review',
@@ -677,9 +697,9 @@ function briefingTaskCard(t){
   return`<div class="tc" id="btc-${t.id}">
     <div class="tc-top">
       <div>
-        <div class="tc-name" onclick="showP360ByMob('${t.mobile}','${t.name}')">${t.name}</div>
+        <div class="tc-name" onclick="showP360ByMob('${t.mobile}','${escH(t.name)}')">${escH(t.name)}</div>
         <div class="cc-mob">📱 <a href="tel:${t.mobile}">${fmtMob(t.mobile)}</a></div>
-        <div class="tc-det"><span class="badge ${tc}" style="margin-right:4px">${t.type}</span>${t.detail||''}${retries}</div>
+        <div class="tc-det"><span class="badge ${tc}" style="margin-right:4px">${t.type}</span>${escH(t.detail||'')}${retries}</div>
       </div>
     </div>
     ${isDrReview?extraActions:`
@@ -770,10 +790,10 @@ function outcomeConfirm(type, id){
     t.status='Done'; t.resolvedAt=nowTs();
     if(t.rowIdx){ shPut(CFG.TABS.t,'H'+t.rowIdx,'Done'); shPut(CFG.TABS.t,'N'+t.rowIdx,t.resolvedAt); }
     haptic(); toast('✅ '+t.name+' — confirmed');
-    if(t.type==='Follow-up call'){ showReviewNudge('btc-'+id,t.mobile,t.name,t.detail||'',''); return; }
-    const card=document.getElementById('btc-'+id); if(card)card.remove();
+      const card=document.getElementById('btc-'+id); if(card)card.remove();
   }
   updateBadges(); if(S.tab==='appts')renderCalendar();
+  if(type!=='appt'){try{renderBriefing()}catch(e){}}        // the heading counts must follow the card that just left
 }
 
 function outcomeReschedule(type, id){
@@ -786,10 +806,9 @@ function outcomeReschedule(type, id){
       mob=t.mobile||'';
       name=t.name||'';
       complaint=t.detail||'';
-      t.status='Done'; t.resolvedAt=nowTs();
-      if(t.rowIdx) shPut(CFG.TABS.t,'H'+t.rowIdx,'Done');
+  S._rsTask={id:t.id,mobile:t.mobile};          // the call stays on the Briefing until the booking is actually made
     }
-    const card=document.getElementById('btc-'+id); if(card)card.remove();
+    
   } else {
     // appt type — get from appointments
     const a=S.appointments.find(x=>x.id===id);
@@ -825,6 +844,7 @@ function outcomeReschedule(type, id){
   }
   haptic();
   updateBadges();
+  if(type==='task'){try{renderBriefing()}catch(e){}}      // the heading counts must follow the card that just left
 }
 
 function outcomeNotVisiting(type, id){
@@ -863,6 +883,7 @@ function outcomeNoAnswer(type, id, notReachable=false){
     if(a){
       // Add to closedApptReminders so it doesn't show today again
       S.closedApptReminders.add(id);
+      try{const d=JSON.parse(localStorage.getItem('dismissedAppts')||'[]');if(d.indexOf(id)<0){d.push(id);localStorage.setItem('dismissedAppts',JSON.stringify(d))}}catch(e){}      // stays closed for today even after the app is reopened (the retry call is queued for tomorrow)
       // Create a no-answer task for tomorrow
       const task={
         id:uid(), rowIdx:0, createdAt:nowTs(), due:todayStr(1),
@@ -917,7 +938,7 @@ function closeTaskAction(id, reopen=false){
       const dEl=card.querySelector('.reopen-date');const d=dEl?dEl.value:'';
       if(!d||d<=todayStr(0)){toast('⚠️ Pick a follow-up date (tomorrow or later)');return;}
       t.due=fuDue(d); t.status='Pending'; t.type='Follow-up call'; t.detail='Follow-up on '+fmtDateSh(d)+' · '+(t.detail||'');
-      if(t.rowIdx){shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');shPut(CFG.TABS.t,'G'+t.rowIdx,t.detail);}
+      if(t.rowIdx){shPut(CFG.TABS.t,'C'+t.rowIdx,t.due);shPut(CFG.TABS.t,'D'+t.rowIdx,'Follow-up call');shPut(CFG.TABS.t,'H'+t.rowIdx,'Pending');shPut(CFG.TABS.t,'G'+t.rowIdx,t.detail);}
       haptic(); toast('↩ Reopened — follow-up on '+fmtDateSh(d)+', reminder call '+fmtDateSh(t.due));
       card.remove();
     }

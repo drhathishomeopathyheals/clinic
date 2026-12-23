@@ -2,10 +2,12 @@
 
 function renderCalendar(){
   const el=document.getElementById('appts-cnt');if(!el)return;
-  // Week strip
-  let wh='';
+  // Week strip (7 days) + a real "More" button that opens the calendar for any other date
+  let wh='';const stripDays=[];
+  const _add=(ymd,n)=>{const d=new Date(ymd+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  if(!S.calStart)S.calStart=todayStr(-1);                                    // the strip starts at YESTERDAY, so yesterday is one tap away; the arrows move it
   for(let i=0;i<7;i++){
-    const d=todayStr(i);
+    const d=_add(S.calStart,i);stripDays.push(d);
     const hasA=S.appointments.some(a=>a.date===d&&a.status!=='Cancelled');
     const isT=d===todayStr(),isSel=d===S.calDate;
     wh+=`<div class="cal-day${isT?' today':''}${isSel&&!isT?' sel':''}${hasA?' has':''}" onclick="selCalD('${d}')">
@@ -13,23 +15,36 @@ function renderCalendar(){
       <div class="cal-num">${new Date(d+'T12:00:00').getDate()}</div>
     </div>`;
   }
-  // Add "pick any date" input after the 7-day strip
-  wh += `<div class="cal-day" style="min-width:44px;position:relative" title="Pick any date">
-    <div class="cal-dn" style="font-size:9px">More</div>
-    <input type="date" min="${todayStr()}" value="${S.calDate}" 
-      style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%"
-      onchange="selCalD(this.value)">
-    <div class="cal-num" style="font-size:16px">…</div>
-  </div>`;
-  document.getElementById('cw').innerHTML=wh;
+  const cw=document.getElementById('cw');
+  // the More button is built ONCE and never rebuilt, so a background refresh cannot close the calendar while it is open
+  if(!document.getElementById('cal-more')||!document.getElementById('cw-days')){
+    cw.innerHTML='<div class="cal-day" id="cal-prev" role="button" tabindex="0" aria-label="Earlier days" title="Earlier days" onclick="calShift(-7)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();calShift(-7)}"><div class="cal-dn" style="font-size:9px">&nbsp;</div><div class="cal-num" style="font-size:22px">‹</div></div>'
+      +'<div id="cw-days" style="display:contents"></div>'
+      +'<div class="cal-day" id="cal-next" role="button" tabindex="0" aria-label="Later days" title="Later days" onclick="calShift(7)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();calShift(7)}"><div class="cal-dn" style="font-size:9px">&nbsp;</div><div class="cal-num" style="font-size:22px">›</div></div>'
+      +'<div class="cal-day" id="cal-more" style="position:relative" role="button" tabindex="0" title="Pick any date" aria-label="Pick any date" onclick="openCalPicker()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openCalPicker()}">'
+      +'<div class="cal-dn" id="cal-more-lbl" style="font-size:9px">More</div>'
+      +'<input type="date" id="cal-more-input" tabindex="-1" aria-hidden="true" style="position:absolute;left:50%;bottom:2px;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0" onchange="if(this.value)selCalD(this.value)">'
+      +'<div class="cal-num" id="cal-more-num" style="font-size:16px">📅</div></div>';
+  }
+  document.getElementById('cw-days').innerHTML=wh;
+  {
+    const farSel=!!S.calDate&&stripDays.indexOf(S.calDate)<0;               // a date outside the 7-day strip is shown in the More button itself
+    const mo=document.getElementById('cal-more'),inp=document.getElementById('cal-more-input');
+    if(mo)mo.classList.toggle('sel',farSel);
+    if(inp){inp.removeAttribute('min');inp.value=S.calDate||''}        // ANY date can be picked, past or future
+    const lbl=document.getElementById('cal-more-lbl'),num=document.getElementById('cal-more-num');
+    if(lbl)lbl.textContent=farSel?new Date(S.calDate+'T12:00:00').toLocaleDateString('en-IN',{month:'short'}):'More';
+    if(num)num.textContent=farSel?String(new Date(S.calDate+'T12:00:00').getDate()):'📅';
+  }
   // Slots — PLAIN TABLES, NO FANCY CSS
-  const live=S.appointments.filter(x=>x.date===S.calDate&&x.status!=='Cancelled'&&!x.checkedIn);
+  const past=!!S.calDate&&S.calDate<todayStr();                              // a past day: everything that happened is shown (arrived, no-show, cancelled), read-only
+  const live=past?S.appointments.filter(x=>x.date===S.calDate):S.appointments.filter(x=>x.date===S.calDate&&x.status!=='Cancelled'&&!x.checkedIn);
   function slotsHtml(slots,label){
     let h=`<div class="slot-section-hdr">${label}</div>`;
     slots.forEach(slot=>{
       const list=live.filter(x=>x.slot===slot);                      // ALL appointments in this slot (it used to show only the first, hiding the rest)
       list.forEach((a,i)=>{ h+=apptRow(a,i===0?(CFG.SL[slot]||slot):''); });
-      if(!list.some(a=>!isCourier(a))){                              // a courier dispatch does not occupy the slot
+      if(!past&&!list.some(a=>!isCourier(a))){                       // a courier dispatch does not occupy the slot (and nothing can be booked in the past)
         h+=`<div class="slot-item" onclick="openBookM('','','','${S.calDate}','${slot}')">
           <div class="slot-t av" style="color:var(--blue);font-weight:600">${CFG.SL[slot]||slot}</div>
           <div class="slot-av" style="color:var(--blue);font-weight:500">+ Book</div>
@@ -37,13 +52,13 @@ function renderCalendar(){
         </div>`;
       }
     });
-    return h;
+    return (past&&h.indexOf('slot-item')<0)?'':h;                        // a past day shows only the parts of the day that had appointments
   }
   function apptRow(a,tlabel){
     const cls=a.status==='Confirmed'?'cf':'uc';
-    return `<div class="slot-item" onclick="showApptDetail('${a.id}')">
+    return `<div class="slot-item" style="${a.status==='Cancelled'?'opacity:.55':''}" onclick="showApptDetail('${a.id}')">
           <div class="slot-t ${cls}">${tlabel}</div>
-          <div class="slot-body"><div class="slot-n">${a.first} ${a.last}${isCourier(a)?' · 🚚 courier':''}</div><div class="slot-d">${a.reason||''}</div></div>
+          <div class="slot-body"><div class="slot-n">${escH(a.first)} ${escH(a.last)}${isCourier(a)?' · 🚚 courier':''}</div><div class="slot-d">${escH(a.reason||'')}</div></div>
           <span class="slot-pill ${cls}">${a.status}</span>
         </div>`;
   }
@@ -51,12 +66,28 @@ function renderCalendar(){
   const _known=new Set([...CFG.MS,...CFG.ES]);
   const _other=live.filter(x=>!_known.has(x.slot));
   const otherHtml=_other.length?`<div class="slot-section-hdr">Other / time not set</div>`+_other.map(a=>apptRow(a,a.slot&&/^\d\d:\d\d$/.test(a.slot)?a.slot:'?')).join(''):'';
-  el.innerHTML=`<div style="background:#fff;padding:0 16px 16px">${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}${otherHtml}</div>`;
+  const _nd=(S.calDate?Math.round((new Date(S.calDate+'T12:00:00')-new Date(todayStr()+'T12:00:00'))/864e5):0);
+  const _lbl=_nd===0?'Today':_nd===-1?'Yesterday':_nd===1?'Tomorrow':'';
+  const head=S.calDate&&_nd!==0?`<div id="cal-headline" style="padding:8px 0 4px;font-size:13px;color:var(--texts)"><b>${new Date(S.calDate+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short'})}</b>${_lbl?' · '+_lbl:''}${past?' · past day (read-only)':''} · <a href="#" style="color:var(--blue);font-weight:600" onclick="calToday();return false">Go to today</a></div>`:'';
+  const empty=past&&!live.length?'<div class="empty" style="padding:26px;text-align:center;color:var(--texts)">No appointments on this day.</div>':'';
+  el.innerHTML=`<div style="background:#fff;padding:0 16px 16px">${head}${empty}${slotsHtml(CFG.MS,'Morning · 11am–1pm')}${slotsHtml(CFG.ES,'Evening · 6:30pm–9pm')}${otherHtml}</div>`;
   updateDates();
 }
 
 
-function selCalD(d){S.calDate=d;renderCalendar()}
+// the confirmation call is due the DAY BEFORE the appointment (today, if the appointment is today or tomorrow)
+function confirmDue(date){const d=new Date(String(date)+'T12:00:00');d.setDate(d.getDate()-1);const s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return s<todayStr(0)?todayStr(0):s}
+function selCalD(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||'')))return;S.calDate=d;renderCalendar()}
+// move the day strip a week back / forward (the selected day stays selected)
+function calShift(n){const d=new Date((S.calStart||todayStr(-1))+'T12:00:00');d.setDate(d.getDate()+n);S.calStart=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');renderCalendar()}
+function calToday(){S.calStart=todayStr(-1);S.calDate=todayStr();renderCalendar()}
+// opens the browser's calendar for the More button (explicitly: an invisible date field is not reliable on laptops and some phones)
+function openCalPicker(){
+  const i=document.getElementById('cal-more-input');if(!i)return;
+  i.removeAttribute('min');
+  try{if(typeof i.showPicker==='function'){i.showPicker();return}}catch(e){}
+  try{i.style.pointerEvents='auto';i.focus();i.click();setTimeout(()=>{i.style.pointerEvents='none'},400)}catch(e){}
+}
 
 
 function openApptBooking(date, slot, prefillMob=''){
@@ -92,7 +123,7 @@ function openApptBooking(date, slot, prefillMob=''){
     <div class="fg"><label class="fl">Evening slots (6:30pm–9pm)</label><div class="slots" id="bk-e"></div></div>
     <div class="fg"><label class="fl">First name * <span class="badge b-green" id="bk-repeat-badge" style="display:none;font-size:10px"></span></label><input class="fi" id="bk-first" type="text" enterkeyhint="next" placeholder="Type name or mobile to search…" autocomplete="off"></div>
     <div class="fg"><label class="fl">Surname</label><input class="fi" id="bk-last" type="text" enterkeyhint="next"></div>
-    <div class="fg"><label class="fl">Mobile</label><input class="fi" id="bk-mob" type="tel" maxlength="10" placeholder="10 digits"></div>
+    <div class="fg"><label class="fl">Mobile</label><input class="fi" id="bk-mob" type="tel" placeholder="10 digits"></div>
     <div class="fg"><label class="fl">Location</label><input class="fi" id="bk-loc" type="text" enterkeyhint="next" placeholder="Area"></div>
     <div class="fg"><label class="fl">Chief complaint / Reason</label><input class="fi" id="bk-reason" type="text" placeholder="e.g. Hairfall follow-up"></div>
     <div id="bk-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
@@ -178,12 +209,12 @@ async function confirmBook(){
   const aid=S._bkAid;const bookedAt=nowTs();
   const row=[aid,bookedAt,first,last,mob,loc,date,S.bkSlot,reason,'Clinic','Booked','','No','',S.bkSrc];
   const _tid=S._bkTid||uid();
-  const _taskRow=[_tid,bookedAt,todayStr(0),'Confirmation call',`${first} ${last}`.trim(),mob,`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,'Pending','Both',aid,'',0,'','','No',0,''];
+  const _taskRow=[_tid,bookedAt,confirmDue(date),'Confirmation call',`${first} ${last}`.trim(),mob,`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,'Pending','Both',aid,'',0,'','','No',0,''];
   const _r1=await shAppend(CFG.TABS.a,row,{follow:[{tab:CFG.TABS.t,row:_taskRow}]});   // if the booking has to be retried later, its reminder call is recreated with it
   if(!_r1||!_r1.success){errEl.textContent='⚠️ Could not save the booking — check your connection and tap Confirm again';errEl.style.display='block';S._bookingInProgress=false;if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='Confirm booking';}return;}
   S._bkAid=null;S._bkKey=null;S._bkTid=null;
   S.appointments.push({id:aid,rowIdx:_r1.rowIdx||0,bookedAt,first,last,mobile:mob,location:loc,date,slot:S.bkSlot,reason,bookedBy:'Clinic',status:'Booked',history:[],checkedIn:false,_session:true,source:S.bkSrc});
-  const task={id:_tid,createdAt:bookedAt,due:todayStr(0),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
+  const task={id:_tid,createdAt:bookedAt,due:confirmDue(date),type:'Confirmation call',name:`${first} ${last}`.trim(),mobile:mob,detail:`Confirm appt on ${fmtDateSh(date)} at ${S.bkSlot}`,status:'Pending',linkedAppt:aid,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
   S.tasks.push(task);
   const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
   if(_tR?.rowIdx) task.rowIdx=_tR.rowIdx;
@@ -195,6 +226,7 @@ async function confirmBook(){
   S._bookingInProgress=false;
   S.calDate=date;
   renderAll();updateBadges();
+  try{rsTaskDone(mob)}catch(e){}                 // a call that asked for a booking closes only now that it IS booked
   toast(`✅ Slot booked — ${first||'Patient'} · ${fmtDateSh(date)} at ${CFG.SL[bookedSlot]||bookedSlot||'—'}`);
   updateBadges(); if(S.tab==='briefing')renderBriefing();
 }
@@ -203,9 +235,9 @@ function showApptDetail(aid){
   const a=S.appointments.find(x=>x.id===aid);if(!a)return;
   pushScr('scr-ad');
   document.getElementById('ad-title').textContent=`${a.first} ${a.last}`;
-  document.getElementById('ad-bc').innerHTML=`<span onclick="goBack()">Appointments</span> › <span>${a.first} ${a.last}</span>`;
+  document.getElementById('ad-bc').innerHTML=`<span onclick="goBack()">Appointments</span> › <span>${escH(a.first)} ${escH(a.last)}</span>`;
   
-  const waC=a.mobile?waLink(a.mobile,`Hi ${a.first}! Confirming your appointment with '+CFG.NAME+' on ${fmtDateSh(a.date)} at ${CFG.SL[a.slot]||a.slot}. See you then! 📅`):'';
+  const waC=a.mobile?waLink(a.mobile,`Hi ${escH(a.first)}! Confirming your appointment with '+CFG.NAME+' on ${fmtDateSh(a.date)} at ${CFG.SL[a.slot]||a.slot}. See you then! 📅`):'';
   const isCancelled=a.status==='Cancelled'||a.status==='No Show';
   const isToday=a.date===todayStr();
   const statusBadge=`<span class="badge ${a.status==='Confirmed'?'b-green':a.status==='Cancelled'||a.status==='No Show'?'b-grey':'b-amber'}">${a.status}</span>`;
@@ -214,15 +246,15 @@ function showApptDetail(aid){
     <div style="background:#fff;border-radius:var(--rl);padding:16px;margin-bottom:10px;box-shadow:var(--sh)">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
         <div>
-          <div style="font-size:17px;font-weight:700">${a.first} ${a.last}</div>
-          <div style="font-size:13px;color:var(--texts)">${[a.location,a.reason].filter(Boolean).join(' · ')}</div>
+          <div style="font-size:17px;font-weight:700">${escH(a.first)} ${escH(a.last)}</div>
+          <div style="font-size:13px;color:var(--texts)">${escH([a.location,a.reason].filter(Boolean).join(' · '))}</div>
         </div>
         ${statusBadge}
       </div>
       <div style="background:var(--bg);border-radius:var(--r);padding:12px;font-size:14px;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:var(--texts)">Date</span><span style="font-weight:600">${fmtDate(a.date)}</span></div>
         <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:var(--texts)">Time</span><span style="font-weight:600">${CFG.SL[a.slot]||a.slot}</span></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--texts)">Reason</span><span style="font-weight:600">${a.reason||'—'}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--texts)">Reason</span><span style="font-weight:600">${escH(a.reason||'—')}</span></div>
       </div>
 
       ${isCancelled?`
@@ -253,6 +285,7 @@ function showApptDetail(aid){
         </div>
       `}
     </div>
+    ${a.mobile?trailHtml({first:a.first,last:a.last,mobile:a.mobile},3):''}
     ${a.mobile?`<button class="btn bbl bfl" onclick="showP360ByMob('${a.mobile}')">View full patient history</button>`:''}
     ${(isCancelled||a.checkedIn||a.status==='Completed')?'':`<div id="ad-more" style="margin-top:34px;padding-top:12px;border-top:1px dashed #cbd5e1">
       <div style="font-size:12px;color:var(--texts);margin-bottom:8px">More actions</div>
@@ -336,7 +369,7 @@ async function checkInAppt(aid){
   if(alreadyInQueue){toast(`${a.first} is already in the queue`);return;}
   const isRepeat=a.mobile?S.patients.some(p=>p.mobile===a.mobile):false;
   const vid=a._vid||(a._vid=uid());const ts=nowTs();
-  const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||'',''];
+  const row=[vid,ts,a.first,a.last,a.mobile,a.location||'',isRepeat?'Repeat Patient':'New Patient',a.reason||'Appointment visit','','Waiting','','','',isRepeat?'⚠️ Repeat Patient':'','Yes',a.slot,a.source||'','',(lastVisitOfPerson(a)||{}).sex||'',(lastVisitOfPerson(a)||{}).age||''];
   const _rc=await shAppend(CFG.TABS.c,row);
   if(!_rc||!_rc.success){a.checkedIn=false;a.status=_prevSt;if(a.rowIdx){shPut(CFG.TABS.a,`K${a.rowIdx}`,_prevSt);shPut(CFG.TABS.a,`M${a.rowIdx}`,'No');}renderAll();updateBadges();toast('⚠️ Check-in could not be saved — please try again');return;}
   S.patients.unshift({id:vid,rowIdx:_rc.rowIdx||0,tab:CFG.TABS.c,ts,first:a.first,last:a.last,mobile:a.mobile,location:a.location||'',ptype:isRepeat?'Repeat Patient':'New Patient',complaint:a.reason||'Appointment visit',notes:'',status:'Waiting',doctorNote:'',amount:'',followup:'',_session:true,isAppt:true,apptTime:a.slot,source:a.source||'',time:timeNow(),type:'Consultation',paymentCollected:false});
@@ -448,10 +481,11 @@ async function confirmRs(){
     if(typeof courierRescheduled==='function')courierRescheduled(a);
     haptic();hideSpinner();toast(`✅ Dispatch moved to ${fmtDateSh(date)}`);closeM('rs-mov');S.rsSlot='';renderAll();updateBadges();return;
   }
-  const task={id:uid(),createdAt:nowTs(),due:todayStr(0),type:'Confirmation call',name:`${a.first} ${a.last}`,mobile:a.mobile,detail:`Confirm rescheduled appt on ${fmtDateSh(date)} at ${S.rsSlot}`,status:'Pending',linkedAppt:a.id,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
+  const task={id:uid(),createdAt:nowTs(),due:confirmDue(date),type:'Confirmation call',name:`${a.first} ${a.last}`,mobile:a.mobile,detail:`Confirm rescheduled appt on ${fmtDateSh(date)} at ${S.rsSlot}`,status:'Pending',linkedAppt:a.id,linkedVisit:'',retryCount:0,actionHistory:'',resolvedAt:'',carriedOver:false,daysOverdue:0,calledAt:'',_session:true};
   S.tasks.push(task);
   const _tR=await shAppend(CFG.TABS.t,[task.id,task.createdAt,task.due,task.type,task.name,task.mobile,task.detail,task.status,'Both',task.linkedAppt,'',0,'','','No',0,'']);
   if(_tR?.rowIdx) task.rowIdx=_tR.rowIdx;
+  try{rsTaskDone(a.mobile)}catch(e){}           // a call that asked for a reschedule closes only now that it IS rescheduled
   haptic();
   const rsSlot=S.rsSlot;
   hideSpinner();
@@ -506,7 +540,7 @@ function closeApptCalls(aid){
 async function cancelAppt(aid){
   const a=S.appointments.find(x=>x.id===aid);if(!a)return;
   // Confirm before cancelling
-  const name=`${a.first} ${a.last}`;
+  const name=`${escH(a.first)} ${escH(a.last)}`;
   // Use inline confirm in briefing card rather than dialog
   a.status='Cancelled';
   renderBriefing();renderCalendar();updateBadges();

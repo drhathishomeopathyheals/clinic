@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#C0392B">
   <title>Dr. Hathi's Homeopathy Heals</title>
-  <link rel="stylesheet" href="css/style.css?v=20261221-2241">
+  <link rel="stylesheet" href="css/style.css?v=20261223-1441">
 </head>
 
 <body>
@@ -75,6 +75,12 @@
   <div class="cnt" id="search-cnt"></div>
 </div>
 
+<!-- STOCK MANAGEMENT -->
+<div class="scr" id="scr-stock">
+  <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><h1 style="font-size:16px">Stock management</h1><p id="stock-sub"></p></div><button class="hic" onclick="stockAddForm()" title="Add a medicine" aria-label="Add a medicine">＋</button></div>
+  <div class="cnt"><input class="fi" id="stock-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Search medicines…" oninput="stockSearch(this.value)" style="margin-bottom:8px"><div id="stock-tools" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn bgrs" style="flex:1" onclick="openReceiveDelivery()">📥 Receive delivery</button><button class="btn bo" style="flex:1" onclick="stockAddForm()">＋ Add medicine</button><button class="btn bo" style="flex:1 1 100%" onclick="openStockDay(todayStr())">📅 Stock by day</button></div><div class="tg" id="stock-chips" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div id="stock-list"></div></div>
+</div>
+
 <!-- PATIENT 360 -->
 <div class="scr" id="scr-p360">
   <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><div class="bc" id="p360-bc"></div><h1 id="p360-name">Patient</h1></div><button class="hic" onclick="showSearch()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button><button class="vmic" onclick="openVoice()" aria-label="Voice assistant"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button></div>
@@ -98,7 +104,7 @@
   </div>
   <div class="fg"><label class="fl">First name *</label><input class="fi" id="a-first" type="text" enterkeyhint="next" placeholder="e.g. Priya"></div>
     <div class="fg"><label class="fl">Surname *</label><input class="fi" id="a-last" type="text" enterkeyhint="next" placeholder="e.g. Sharma"></div>
-    <div class="fg"><label class="fl" id="a-mob-lbl">Mobile *</label><input class="fi" id="a-mob" type="tel" enterkeyhint="next" maxlength="10" placeholder="10-digit number (optional if the patient prefers not to share)" oninput="clearTimeout(S._chkT);S._chkT=setTimeout(chkRpt,400)"></div>
+    <div class="fg"><label class="fl" id="a-mob-lbl">Mobile *</label><input class="fi" id="a-mob" type="tel" enterkeyhint="next" placeholder="10-digit number (optional if the patient prefers not to share)" oninput="clearTimeout(S._chkT);S._chkT=setTimeout(chkRpt,400)"></div>
     <div class="fg"><label class="fl">Location / Area</label><input class="fi" id="a-loc" type="text" enterkeyhint="next" placeholder="e.g. Borivali"></div>
     <div class="fg" id="ag-pt"><label class="fl">Patient type</label><div class="tg" id="tg-pt"><button class="to on" data-v="New Patient" onclick="selTg(this)">New patient</button><button class="to" data-v="Repeat Patient" onclick="selTg(this)">Repeat patient</button></div></div>
     <div class="fg" id="ag-visit-type" style="margin-bottom:8px">
@@ -108,7 +114,10 @@
       <button class="to" data-v="followup" onclick="selAddType('followup')">Follow-up</button>
     </div>
   </div>
-  <div class="fg" id="ag-cc"><label class="fl">Chief complaint *</label><input class="fi" id="a-cc" type="text" enterkeyhint="next" placeholder="Main reason for visit"></div>
+  <div class="fg" id="ag-sexage"><label class="fl">Sex &amp; Age <span style="font-weight:400;color:var(--texts)">(optional)</span></label>
+      <div style="display:flex;gap:8px;align-items:center"><div class="tg" id="a-sex" style="flex:1"><button type="button" class="to" data-v="Male" onclick="addSex(this)">Male</button><button type="button" class="to" data-v="Female" onclick="addSex(this)">Female</button><button type="button" class="to" data-v="Other" onclick="addSex(this)">Other</button></div>
+      <input class="fi" id="a-age" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="Age" style="width:84px;flex:none" onkeydown="if(/^[eE+\-.,]$/.test(event.key))event.preventDefault()"></div></div>
+    <div class="fg" id="ag-cc"><label class="fl">Chief complaint *</label><textarea class="fi" id="a-cc" rows="2" placeholder="Main reason for visit (you can write several lines)" style="min-height:56px;resize:vertical"></textarea></div>
     <div class="fg" id="ag-q" style="display:none"><label class="fl">Query asked</label><input class="fi" id="a-q" type="text" placeholder="What did they ask?"></div>
     <div id="med-mode-wrap" style="display:none;margin-bottom:12px">
     <div class="sl" style="margin-bottom:8px">Collection method</div>
@@ -141,12 +150,13 @@
     </div>
   </div>
   <div class="fg" id="ag-med" style="display:none"><label class="fl">Ongoing treatment / medicine <span style="font-weight:400;color:var(--texts)">(auto-filled from history)</span></label><input class="fi" id="a-med" type="text" placeholder="e.g. Hairfall — month 3 (auto-fills on patient search)"></div>
-    <div class="fg"><label class="fl">Source</label>
+    <div class="fg" id="ag-source"><label class="fl">Source</label>
       <select class="fi" id="a-src-sel" onchange="S.addSrc=this.value" style="cursor:pointer;color:var(--text)">
         <option value="">— How did they find us? —</option>
       </select>
     </div>
-    <div class="fg"><label class="fl" id="a-notes-lbl">Medicines given <span style="color:var(--texts);font-weight:400">(last ones)</span></label><textarea class="fi" id="a-notes" placeholder="e.g. AA 200, His 30 — what the patient was last given"></textarea></div>
+    <div class="fg" id="ag-lastmeds" style="display:none"><label class="fl">Last visit</label><div id="a-lastmeds" style="background:var(--greyl);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.5"></div></div>
+    <div class="fg" id="ag-notes"><label class="fl" id="a-notes-lbl">Medicines given <span style="color:var(--texts);font-weight:400">(last ones)</span></label><textarea class="fi" id="a-notes" placeholder="e.g. AA 200, His 30 — what the patient was last given"></textarea></div>
     <div id="a-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
     <div id="a-rpt" class="alert al-a" style="display:none">⚠️ This mobile has visited before — repeat patient</div>
     <div id="a-sav" class="alert al-b" style="display:none">Saving…</div>
@@ -175,6 +185,15 @@
       <h2 id="um-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px"></h2>
     <button onclick="this.closest('.mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button><p style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px">Record notes · amount · check out</p>
 
+      <!-- The last visit for reference, then THIS visit's complaint and notes (the last visit's notes are filled in: edit them and save) -->
+      <div id="um-last"></div>
+      <div class="sl" style="margin-bottom:6px">Chief complaint — this visit</div>
+      <textarea class="fi" id="um-cc" rows="2" style="margin-bottom:12px;min-height:56px;resize:vertical"></textarea>
+      <div class="sl" style="margin-bottom:6px">Notes <span style="font-weight:400;color:var(--texts)">(clinical notes, plan, advice)</span></div>
+      <textarea class="fi" id="um-notes" rows="3" placeholder="Treatment plan, advice, X-ray…" style="margin-bottom:12px;min-height:80px;resize:vertical"></textarea>
+      <!-- Medicines: what was given last time, and what is given this time -->
+      <div id="um-meds"></div>
+
       <!-- Step 1: Payment -->
       <div id="um-step-pay">
         <div class="sl" style="margin-bottom:8px">Payment</div>
@@ -184,7 +203,7 @@
         </div>
         <div id="um-amt-wrap">
           <label class="fl">Amount (₹)</label>
-          <input class="fi" id="um-amt" type="number" placeholder="e.g. 500" style="margin-bottom:12px">
+          <input class="fi" id="um-amt" type="number" inputmode="numeric" step="1" min="0" onkeydown="if(/^[eE+\-.,]$/.test(event.key))event.preventDefault()" placeholder="e.g. 500" style="margin-bottom:12px">
         </div>
       </div>
 
@@ -198,20 +217,24 @@
         <input class="fi" id="um-fu-date" type="date" style="margin-bottom:6px;color-scheme:light"><div style="font-size:12px;color:var(--texts);margin-bottom:12px">Pick the date the patient should come back. A reminder call is set for the day before; no appointment slot is blocked.</div>
       </div>
 
-      <!-- Step 3: Doctor note -->
-      <div class="sl" style="margin-bottom:8px">Doctor's note <span style="font-weight:400;color:var(--texts)">(optional)</span></div>
+      <!-- Step 3: Medicines given (typed) -->
+      <div class="sl" style="margin-bottom:8px">Medicines given — other / typed <span style="font-weight:400;color:var(--texts)">(anything not picked from the stock list; the last visit's text is filled in)</span></div>
       <textarea class="fi" id="um-note" placeholder="Prescription, instructions…" style="margin-bottom:12px;min-height:80px"></textarea>
 
       <div id="um-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
 
       <!-- Checkout button -->
-      <button class="btn bgrs bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" onclick="saveUpdate()">
-        ✓ Confirm & check out
-      </button>
+      <button class="btn bgrs bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" onclick="saveUpdate()">Review &amp; proceed →</button>
       <button class="btn bo bfl" onclick="closeM('update-mov')" style="margin-bottom:4px">Cancel</button>
     </div>
   </div>
 </div>
+
+<!-- CHECKOUT CONFIRMATION (a separate form, not a pop-up message) -->
+<div class="mov" id="conf-mov"><div class="mcard"><div class="mh" onclick="coBackToEdit()"></div><div class="mcnt" id="conf-mov-cnt"></div></div></div>
+
+<!-- STOCK: detail and add -->
+<div class="mov" id="stock-mov"><div class="mcard"><div class="mh" onclick="closeM('stock-mov')"></div><div class="mcnt" id="stock-mov-cnt"></div></div></div>
 
 <!-- BOOK SLOT MODAL -->
 <div class="mov" id="book-mov">
@@ -260,8 +283,12 @@
       <h2 id="edit-title" style="font-size:var(--fs-lg);font-weight:700;margin-bottom:16px">Edit patient</h2>
       <div class="fg"><label class="fl">First name</label><input class="fi" id="edit-first" type="text"></div>
       <div class="fg"><label class="fl">Surname</label><input class="fi" id="edit-last" type="text"></div>
-      <div class="fg"><label class="fl">Mobile</label><input class="fi" id="edit-mob" type="tel" maxlength="10"></div>
+      <div class="fg"><label class="fl">Mobile</label><input class="fi" id="edit-mob" type="tel"></div>
       <div class="fg"><label class="fl">Location</label><input class="fi" id="edit-loc" type="text"></div>
+      <div class="fg"><label class="fl">Sex &amp; Age</label><div style="display:flex;gap:8px;align-items:center"><div class="tg" id="edit-sex" style="flex:1"><button type="button" class="to" data-v="Male" onclick="addSex(this)">Male</button><button type="button" class="to" data-v="Female" onclick="addSex(this)">Female</button><button type="button" class="to" data-v="Other" onclick="addSex(this)">Other</button></div><input class="fi" id="edit-age" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="Age" style="width:84px;flex:none" onkeydown="if(/^[eE+\-.,]$/.test(event.key))event.preventDefault()"></div></div>
+      <div class="fg" id="edit-visit-fields"><label class="fl">Chief complaint</label><textarea class="fi" id="edit-cc" rows="2" style="min-height:56px;resize:vertical;margin-bottom:8px"></textarea>
+        <label class="fl">Notes <span style="font-weight:400;color:var(--texts)">(clinical notes, plan, advice)</span></label><textarea class="fi" id="edit-notes" rows="3" style="min-height:70px;resize:vertical;margin-bottom:8px"></textarea>
+        <label class="fl">Medicines given <span style="font-weight:400;color:var(--texts)">(typed text; the stock medicines are shown on the card)</span></label><textarea class="fi" id="edit-meds" rows="2" style="min-height:56px;resize:vertical"></textarea></div>
       <div id="edit-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
       <button class="btn bgrs bfl" style="padding:14px" onclick="saveEdit()">Save changes</button>
       <button class="btn bo bfl" onclick="closeM('edit-mov')" style="margin-top:8px">Cancel</button>
@@ -329,8 +356,8 @@
             </div>
           </div>
         </div>
-        <div class="fg"><label class="fl">Mobile *</label><input class="fi" id="fit-mobile" type="tel" placeholder="10-digit mobile" maxlength="10"></div>
-        <div class="fg"><label class="fl">Aadhar Number <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input class="fi" id="fit-aadhar" placeholder="12-digit Aadhar" maxlength="12"></div>
+        <div class="fg"><label class="fl">Mobile *</label><input class="fi" id="fit-mobile" type="tel" placeholder="10-digit mobile"></div>
+        <div class="fg"><label class="fl">Aadhar Number <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,12)" class="fi" id="fit-aadhar" placeholder="12-digit Aadhar"></div>
         <div class="fg">
           <label class="fl">Certificate needed *</label>
           <div style="display:flex;flex-direction:column;gap:8px" id="fit-cert-opts">
@@ -341,7 +368,7 @@
           </div>
           <input class="fi" id="fit-other-cert" placeholder="Specify certificate type…" style="display:none;margin-top:8px">
         </div>
-        <div class="fg"><label class="fl">Amount Collected <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input class="fi" id="fit-amount" type="number" placeholder="₹ e.g. 200" min="0"></div>
+        <div class="fg"><label class="fl">Amount Collected <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input class="fi" id="fit-amount" type="number" inputmode="numeric" step="1" onkeydown="if(/^[eE+\-.,]$/.test(event.key))event.preventDefault()" placeholder="₹ e.g. 200" min="0"></div>
         <div id="fit-err" style="color:var(--red);font-size:var(--fs-sm);margin-bottom:8px;display:none"></div>
         <button class="btn bp bsm bfl" onclick="submitFitness()">Done →</button>
         <button class="btn bo bsm bfl" style="margin-top:8px" onclick="submitFitnessWillComeAgain()">↩ Will come again — not handed over yet</button>
@@ -358,25 +385,32 @@
     </div>
   </div>
 </div>
-<script src="js/01-config.js?v=20261221-2241"></script>
-<script src="js/02-state.js?v=20261221-2241"></script>
-<script src="js/03-api.js?v=20261221-2241"></script>
-<script src="js/04-helpers.js?v=20261221-2241"></script>
-<script src="js/05-startup.js?v=20261221-2241"></script>
-<script src="js/06-home.js?v=20261221-2241"></script>
-<script src="js/07-queue.js?v=20261221-2241"></script>
-<script src="js/08-appointments.js?v=20261221-2241"></script>
-<script src="js/09-briefing.js?v=20261221-2241"></script>
-<script src="js/10-analytics.js?v=20261221-2241"></script>
-<script src="js/11-fitness.js?v=20261221-2241"></script>
-<script src="js/12-search.js?v=20261221-2241"></script>
-<script src="js/13-voice.js?v=20261221-2241"></script>
-<script src="js/14-safety.js?v=20261221-2241"></script>
-<script src="js/15-outbox.js?v=20261221-2241"></script>
-<script src="js/16-pin.js?v=20261221-2241"></script>
-<script src="js/17-courier.js?v=20261221-2241"></script>
-<script src="js/18-patients.js?v=20261221-2241"></script>
-<script src="js/19-followup.js?v=20261221-2241"></script>
+<script src="js/01-config.js?v=20261223-1441"></script>
+<script src="js/02-state.js?v=20261223-1441"></script>
+<script src="js/03-api.js?v=20261223-1441"></script>
+<script src="js/04-helpers.js?v=20261223-1441"></script>
+<script src="js/05-startup.js?v=20261223-1441"></script>
+<script src="js/06-home.js?v=20261223-1441"></script>
+<script src="js/07-queue.js?v=20261223-1441"></script>
+<script src="js/08-appointments.js?v=20261223-1441"></script>
+<script src="js/09-briefing.js?v=20261223-1441"></script>
+<script src="js/10-analytics.js?v=20261223-1441"></script>
+<script src="js/11-fitness.js?v=20261223-1441"></script>
+<script src="js/12-search.js?v=20261223-1441"></script>
+<script src="js/13-voice.js?v=20261223-1441"></script>
+<script src="js/14-safety.js?v=20261223-1441"></script>
+<script src="js/15-outbox.js?v=20261223-1441"></script>
+<script src="js/16-pin.js?v=20261223-1441"></script>
+<script src="js/17-courier.js?v=20261223-1441"></script>
+<script src="js/18-patients.js?v=20261223-1441"></script>
+<script src="js/19-followup.js?v=20261223-1441"></script>
+<script src="js/20-stock.js?v=20261223-1441"></script>
+<script src="js/21-checkout.js?v=20261223-1441"></script>
+<script src="js/22-picker.js?v=20261223-1441"></script>
+<script src="js/23-review.js?v=20261223-1441"></script>
+<script src="js/24-fixes.js?v=20261223-1441"></script>
+<script src="js/25-visit.js?v=20261223-1441"></script>
+<script src="js/26-stockday.js?v=20261223-1441"></script>
 <script>
 // ── Bootstrap ────────────────────────────────────────────────
 checkDesktop();

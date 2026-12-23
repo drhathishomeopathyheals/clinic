@@ -227,6 +227,12 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .cal-week{display:flex;padding:8px 0}
 .cal-day{flex:1;min-width:44px;text-align:center;cursor:pointer;padding:4px 2px;border-radius:10px;transition:background .1s ease,transform .1s ease}
 .cal-day:active{transform:scale(.88)}
+.cal-day:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+/* the strip holds 7 days + 2 arrows + More: the day cells SHRINK to fit a narrow phone (they used to push More off the edge) */
+.cal-week .cal-day{min-width:0;padding:4px 0}
+.cal-week .cal-num{width:min(34px,100%);height:34px}
+#cal-prev,#cal-next{flex:0 0 26px;min-width:26px!important}
+#cal-more{flex:0 0 46px;min-width:46px!important}
 .cal-dn{font-size:var(--fs-xs);color:var(--texts);font-weight:400;margin-bottom:8px;line-height:1}
 .cal-num{font-size:17px;font-weight:500;color:var(--textm);display:block;text-align:center;line-height:1;width:34px;height:34px;display:flex;align-items:center;justify-content:center;margin:0 auto;border-radius:50%;transition:background .15s ease,color .15s ease}
 .cal-day.today .cal-num{background:var(--red);color:#fff;font-weight:700}

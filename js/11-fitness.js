@@ -54,12 +54,14 @@ function submitFitness(){
   if(!age||parseInt(age)<1||parseInt(age)>120){errEl.textContent='⚠️ Valid age required';errEl.style.display='block';return;}
   if(!mobile||mobile.length!==10||!/^\d{10}$/.test(mobile)){errEl.textContent='⚠️ Valid 10-digit mobile required';errEl.style.display='block';return;}
   if(certType==='Other'&&!certOther){errEl.textContent='⚠️ Please specify the certificate type';errEl.style.display='block';return;}
+  if(amount&&!/^\d+$/.test(amount)){errEl.textContent='⚠️ Enter the amount in whole rupees, digits only';errEl.style.display='block';return;}
+  if(aadhar&&!/^\d{12}$/.test(aadhar.replace(/\s/g,''))){errEl.textContent='⚠️ Aadhar must be 12 digits (or leave it empty)';errEl.style.display='block';return;}
   errEl.style.display='none';
 
   // Store pending data, show payment step
   _fitPending={first,last,age,sex,mobile,aadhar,amount,cert:certFinal,ts:nowTs()};
   const summary=document.getElementById('fit-pay-summary');
-  summary.innerHTML=`<strong>${first} ${last}</strong> · ${age}y ${sex} · ${mobile}<br>${certFinal}${amount?`<br>Amount entered: <strong>₹${parseInt(amount).toLocaleString('en-IN')}</strong>`:''}`;
+  summary.innerHTML=`<strong>${escH(first)} ${escH(last)}</strong> · ${escH(age)}y ${escH(sex)} · ${escH(mobile)}<br>${escH(certFinal)}${amount?`<br>Amount entered: <strong>₹${parseInt(amount).toLocaleString('en-IN')}</strong>`:''}`;
   document.getElementById('fit-form').style.display='none';
   document.getElementById('fit-pay-step').style.display='block';
 }
@@ -269,6 +271,10 @@ function openEditM(pid){
   document.getElementById('edit-last').value=p.last||'';
   document.getElementById('edit-mob').value=p.mobile||'';
   document.getElementById('edit-loc').value=p.location||'';
+  document.querySelectorAll('#edit-sex .to').forEach(b=>b.classList.toggle('on',b.dataset.v===(p.sex||'')));
+  document.getElementById('edit-age').value=p.age||'';
+  const _vf=p.tab===CFG.TABS.c;document.getElementById('edit-visit-fields').style.display=_vf?'block':'none';
+  document.getElementById('edit-cc').value=p.complaint||'';document.getElementById('edit-notes').value=p.notes||'';document.getElementById('edit-meds').value=p.doctorNote||'';
   document.getElementById('edit-err').style.display='none';
   document.getElementById('edit-mov').classList.add('on');
   setTimeout(()=>{const sc=document.querySelector('#edit-mov .mcnt');if(sc)sc.scrollTop=0;},30);
@@ -283,8 +289,13 @@ async function saveEdit(){
   const showEeErr=(msg,focusId)=>{if(eeErr){eeErr.textContent=msg;eeErr.style.display='block';}document.getElementById(focusId)?.focus();};
   if(!first.trim()||!last.trim()){showEeErr('First and last name cannot be empty','ep-first');return;}
   if(mob&&mob.length!==10){showEeErr('Mobile must be exactly 10 digits','ep-mob');return;}
+  const _sex=document.querySelector('#edit-sex .to.on')?.dataset.v||'',_age=(document.getElementById('edit-age').value||'').trim();
+  if(_age&&(!/^\d{1,3}$/.test(_age)||parseInt(_age)>120)){showEeErr('Age must be a whole number from 0 to 120 (or leave it empty)','edit-age');return;}
   p.first=first;p.last=last;p.mobile=mob;p.location=loc;
-  if(p.rowIdx){const cm={C:first,D:last,E:mob};if(p.tab!==CFG.TABS.m)cm.F=loc;await shPutRow(p.tab,p.rowIdx,cm);}   // in MedicineCollection column F is MedicineDetails, not Location
+  if(p.rowIdx){const cm={C:first,D:last,E:mob};if(p.tab!==CFG.TABS.m)cm.F=loc;
+    if(p.tab===CFG.TABS.c){p.sex=_sex;p.age=_age;p.complaint=document.getElementById('edit-cc').value.trim();p.notes=document.getElementById('edit-notes').value.trim();p.doctorNote=document.getElementById('edit-meds').value.trim();
+      Object.assign(cm,{H:p.complaint,I:p.notes,K:p.doctorNote,S:_sex,T:_age});}
+    await shPutRow(p.tab,p.rowIdx,cm);}   // in MedicineCollection column F is MedicineDetails, not Location
   calcRepeat();haptic();
   toast(`✅ ${p.first} ${p.last} updated`);
   closeM('edit-mov');

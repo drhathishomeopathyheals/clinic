@@ -24,7 +24,7 @@
     const out=[];
     (rows||[]).forEach((r,i)=>{
       if(i===0||String(r[0])==='Mobile')return; if(!(r[0]||r[1]||r[2]||r[14]))return;
-      out.push({rowIdx:i+1,mobile:digits(r[0]),first:_T(r[1]),last:_T(r[2]),location:_T(r[3]),lastComplaint:_T(r[4]),lastVisit:normDate(r[5]),visits:parseInt(r[6])||0,dob:normDate(r[7]),source:_T(r[8]),gender:_T(r[9]),firstVisit:normDate(r[10]),revenue:parseInt(r[11])||0,tags:_T(r[12]),couriers:parseInt(r[13])||0,key:_T(r[14])});
+      out.push({rowIdx:i+1,mobile:digits(r[0]),first:_T(r[1]),last:_T(r[2]),location:_T(r[3]),lastComplaint:_T(r[4]),lastVisit:normDate(r[5]),visits:parseInt(r[6])||0,dob:normDate(r[7]),source:_T(r[8]),gender:_T(r[9]),age:_T(r[15]),firstVisit:normDate(r[10]),revenue:parseInt(r[11])||0,tags:_T(r[12]),couriers:parseInt(r[13])||0,key:_T(r[14])});
     });
     S.master=out;
   };
@@ -38,7 +38,7 @@
     ev.sort((a,b)=>a.d-b.d);
     const last=ev.length?ev[ev.length-1]:null,first=ev.length?ev[0]:null;
     const latestVisit=vis.slice().sort((a,b)=>(tsd(b.ts)||0)-(tsd(a.ts)||0))[0];
-    return{visits:vis.length,couriers:cps.length,revenue:visRev+cRev,last:last&&last.d,first:first&&first.d,lastTxt:last?last.txt:'',vis,cps,latestVisit};
+    return{visits:vis.length,couriers:cps.length+(window.courierVisitCount?courierVisitCount(vis):0),revenue:visRev+cRev,last:last&&last.d,first:first&&first.d,lastTxt:last?last.txt:'',vis,cps,latestVisit};
   };
   const chain={};
   async function register(p){
@@ -59,7 +59,8 @@
     if(P.mobile){const _nm=new Set();(S.patients||[]).forEach(x=>{if(!isInq(x)&&digits(x.mobile)===P.mobile&&nameOf(x))_nm.add(nameOf(x))});(S.courierPay||[]).forEach(c=>{if(digits(c.mobile)===P.mobile&&cDone(c)&&nameOf(c))_nm.add(nameOf(c))});if(_nm.size>1)tags.push('Shared number')}
     const key=P.mobile?P.mobile:((E&&E.key)||noKey({first:P.first,last:P.last,location:loc}));
     const row=[P.mobile||'',(E&&E.first)||P.first||lv.first||'',(E&&E.last)||P.last||lv.last||'',loc,st.lastTxt||(E&&E.lastComplaint)||'',last,0,(E&&E.dob)||'',(E&&E.source)||lv.source||p.source||'',(E&&E.gender)||lv.gender||'',first,st.revenue,tags.join(', '),st.couriers,key];
-    row[6]=Math.max(st.visits,(E&&E.visits)||0);                                          // history older than what is loaded is never lost
+    {const _vs=(S.patients||[]).filter(x=>!isInq(x)&&digits(x.mobile)===P.mobile&&nameOf(x)===nameOf(P)).sort((a,b)=>parseTs(b.ts)-parseTs(a.ts));const _sx=(_vs.find(x=>x.sex)||{}).sex,_ag=(_vs.find(x=>x.age)||{}).age;row[9]=_sx||(E&&E.gender)||row[9]||'';row[15]=(_ag!==undefined&&_ag!=='')?_ag:((E&&E.age)||'');}
+  row[6]=Math.max(st.visits,(E&&E.visits)||0);                                          // history older than what is loaded is never lost
     const k=P.mobile||key;
     chain[k]=(chain[k]||Promise.resolve()).then(async()=>{
       let r;
@@ -72,7 +73,7 @@
         if(E&&!E.key&&E.rowIdx){await shPutRow(CFG.TABS.p,E.rowIdx,Object.fromEntries(row.map((v,i)=>[String.fromCharCode(65+i),v])));r={success:true}}
         else r=await shUpsert(CFG.TABS.p,'O',key,row);
       }
-      const rec={rowIdx:(r&&r.rowIdx)||(E&&E.rowIdx)||0,mobile:P.mobile,first:row[1],last:row[2],location:row[3],lastComplaint:row[4],lastVisit:row[5],visits:row[6],dob:row[7],source:row[8],gender:row[9],firstVisit:row[10],revenue:row[11],tags:row[12],couriers:row[13],key};
+      const rec={rowIdx:(r&&r.rowIdx)||(E&&E.rowIdx)||0,mobile:P.mobile,first:row[1],last:row[2],location:row[3],lastComplaint:row[4],lastVisit:row[5],visits:row[6],dob:row[7],source:row[8],gender:row[9],age:row[15],firstVisit:row[10],revenue:row[11],tags:row[12],couriers:row[13],key};
       if(r&&r.success){const i=S.master.findIndex(m=>m===E);if(i>=0)S.master[i]=rec;else S.master.push(rec)}
       return r;
     }).catch(()=>null);
@@ -109,8 +110,8 @@
     const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     el.innerHTML=list.length===0?`<div class="empty" style="padding:24px">No patients match "${esc(q)}"</div>`:list.map(p=>{
       const d=tsd(p.ts),days=d?Math.floor((Date.now()-d.getTime())/86400000):null,dl=days===null?'':days<=0?'Today':days===1?'Yesterday':days+'d ago';
-      const click=p.mobile?`onclick="showP360ByMob('${p.mobile}','${esc(p.first+' '+p.last)}')"`:'';
-      return `<div class="tc" style="margin-bottom:8px;${p.mobile?'cursor:pointer':''}" ${click}><div class="tc-top"><div><div class="tc-name">${esc(p.first)} ${esc(p.last)}</div>
+      const click=`onclick="showP360ByMob('${jsq(p.mobile||'')}','${jsq(p.first+' '+p.last)}')"`;
+      return `<div class="tc" style="margin-bottom:8px;cursor:pointer" ${click}><div class="tc-top"><div><div class="tc-name">${esc(p.first)} ${esc(p.last)}</div>
         <div class="tc-det">${p.mobile?esc(p.mobile):'<i>no mobile</i>'} · ${esc(p.location||'—')}</div><div class="tc-det" style="margin-top:2px;color:var(--texts)">${esc(p.complaint||'—')}</div></div>
         <div style="text-align:right;flex-shrink:0"><div style="font-size:11px;color:var(--texts)">${dl}</div><div style="font-size:11px;color:var(--blue);margin-top:2px">${p.visits} visit${p.visits!==1?'s':''}${p.couriers?` · ${p.couriers} courier${p.couriers!==1?'s':''}`:''}</div>
         ${p.revenue>0?`<div style="font-size:11px;color:var(--greend);font-weight:600;margin-top:1px">₹${p.revenue.toLocaleString('en-IN')} total</div>`:''}</div></div></div>`}).join('');

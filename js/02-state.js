@@ -58,7 +58,18 @@ function todayPatients(){
   });
 }
 
-function calcRepeat(){const mc={};S.patients.forEach(p=>{if(p.mobile)mc[p.mobile]=(mc[p.mobile]||0)+1});S.patients.forEach(p=>{p.isRepeat=!!(p.mobile&&mc[p.mobile]>1)})}
+// a visit is a REPEAT only if the SAME PERSON (mobile + name) had an EARLIER visit. A first visit is never a repeat, and a family on one number are separate people.
+function calcRepeat(){
+  const g={};
+  S.patients.forEach((p,i)=>{const dg=String(p.mobile||'').replace(/\D/g,''),nk=(typeof pNameKey==='function')?pNameKey(p):String((p.first||'')+' '+(p.last||'')).toLowerCase().trim();
+    let t=0;try{const d=parseTs(p.ts||'');t=isNaN(d.getTime())?0:d.getTime()}catch(e){}
+    (g[dg+'|'+nk]=g[dg+'|'+nk]||[]).push({p,i,t})});
+  Object.values(g).forEach(list=>{
+    const vis=list.filter(x=>x.p.type!=='Inquiry').sort((a,b)=>a.t-b.t||b.i-a.i);
+    vis.forEach((x,k)=>{x.p.isRepeat=k>0});
+    list.filter(x=>x.p.type==='Inquiry').forEach(x=>{x.p.isRepeat=vis.some(v=>v.t<=x.t)});
+  });
+}
 function chkRpt(){
   const mob=(document.getElementById('a-mob')?.value||'').trim();
   const rpt=document.getElementById('a-rpt');
@@ -174,7 +185,7 @@ function parseTs(ts){
 function fmtMob(m){if(!m)return'';const s=String(m).replace(/\D/g,'');return s.length===10?s.replace(/(\d{5})(\d{5})/,'$1 $2'):s;}
 
 
-function fmtTime(ts){try{return new Date(ts).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}catch(e){return timeNow()}}
+function fmtTime(ts){try{const d=parseTs(ts);if(!d||isNaN(d.getTime())||d.getTime()<=0)return '';return d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}catch(e){return ''}}   // reads the app's own timestamp format (it showed "Invalid Date" for every visit loaded from the sheet)
 
 
 function waLink(mob,msg){return`https://wa.me/${CFG.COUNTRY_CODE}${mob}?text=${encodeURIComponent(msg)}`}
