@@ -100,12 +100,12 @@
     ov.style.cssText='position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;font-family:Arial,sans-serif';
     ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:480px;padding:20px 18px 22px">'
       +'<div style="font-size:18px;font-weight:700;margin-bottom:4px">📅 Follow-up — '+esc(((p.first||'')+' '+(p.last||'')).trim())+'</div>'
-      +'<div style="font-size:13px;color:#6b7280;margin-bottom:14px;line-height:1.4">Pick the date the patient should come back. A reminder call is set for the <b>day before</b>. No appointment slot is blocked.'+(hasCur?'<br><b>Now set:</b> '+esc(fmtDateSh(cur)):'')+'</div>'
-      +'<input id="fu-date" type="date" min="'+fuTomorrow()+'" value="'+(hasCur?cur:'')+'" style="width:100%;box-sizing:border-box;font-size:17px;padding:12px;border:1px solid #d1d5db;border-radius:10px;color-scheme:light;margin-bottom:10px">'
-      +'<div id="fu-err" style="display:none;color:#b91c1c;font-size:13px;margin-bottom:8px"></div>'
-      +'<button id="fu-save" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700">Save follow-up date</button>'
-      +(hasCur||fuOpenTasks(p).length?'<button id="fu-remove" style="width:100%;margin-top:8px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:12px;padding:11px;font-size:14px;font-weight:600">Remove follow-up</button>':'')
-      +'<button id="fu-cancel" style="width:100%;margin-top:8px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:12px;padding:11px;font-size:14px">Cancel</button></div>';
+      +'<div style="font-size:13px;color:#5F6B88;margin-bottom:14px;line-height:1.4">Pick the date the patient should come back. A reminder call is set for the <b>day before</b>. No appointment slot is blocked.'+(hasCur?'<br><b>Now set:</b> '+esc(fmtDateSh(cur)):'')+'</div>'
+      +'<input id="fu-date" type="date" min="'+fuTomorrow()+'" value="'+(hasCur?cur:'')+'" style="width:100%;box-sizing:border-box;font-size:17px;padding:12px;border:1px solid #D3DAEA;border-radius:10px;color-scheme:light;margin-bottom:10px">'
+      +'<div id="fu-err" style="display:none;color:#C0192A;font-size:13px;margin-bottom:8px"></div>'
+      +'<button id="fu-save" style="width:100%;background:#2F855A;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700">Save follow-up date</button>'
+      +(hasCur||fuOpenTasks(p).length?'<button id="fu-remove" style="width:100%;margin-top:8px;background:#fff;color:#C0192A;border:1px solid #F5C2C7;border-radius:12px;padding:11px;font-size:14px;font-weight:600">Remove follow-up</button>':'')
+      +'<button id="fu-cancel" style="width:100%;margin-top:8px;background:#fff;color:#3B4768;border:1px solid #D3DAEA;border-radius:12px;padding:11px;font-size:14px">Cancel</button></div>';
     document.body.appendChild(ov);
     const close=()=>ov.remove(),after=()=>{if(opts.after)opts.after()};
     ov.querySelector('#fu-cancel').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
@@ -133,7 +133,7 @@
     (S.patients||[]).forEach(x=>{if(x.mobile!==mobile||x.type==='Inquiry')return;const k=pNameKey(x);if(!k||k===pNameKey(p)||seen[k])return;seen[k]=1;others.push(((x.first||'')+' '+(x.last||'')).trim())});
     if(!others.length)return '';
     return '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:13px">👥 <b>Same mobile number is also used by:</b> '
-      +others.map(n=>'<a href="#" style="color:#1d4ed8;font-weight:600;display:inline-block;padding:8px 6px;margin:-4px 0" onclick="showP360ByMob(\''+jsq(mobile)+'\',\''+jsq(n)+'\');return false">'+esc(n)+'</a>').join(', ')+'</div>';
+      +others.map(n=>'<a href="#" style="color:#4259A8;font-weight:600;display:inline-block;padding:8px 6px;margin:-4px 0" onclick="showP360ByMob(\''+jsq(mobile)+'\',\''+jsq(n)+'\');return false">'+esc(n)+'</a>').join(', ')+'</div>';
   };
   // ---------- "Notes" on the Add form is now "Medicines given (last ones)" (inquiries keep "Notes") ----------
   window.fuNotesLabel=function(){

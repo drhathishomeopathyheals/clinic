@@ -290,8 +290,8 @@ function showApptDetail(aid){
     ${(isCancelled||a.checkedIn||a.status==='Completed')?'':`<div id="ad-more" style="margin-top:34px;padding-top:12px;border-top:1px dashed #cbd5e1">
       <div style="font-size:12px;color:var(--texts);margin-bottom:8px">More actions</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn bsm" style="background:transparent;border:1px solid #e5e7eb;color:#b45309;font-weight:500" onclick="askApptAction('${a.id}','noshow')">Mark as no-show</button>
-        <button class="btn bsm" style="background:transparent;border:1px solid #e5e7eb;color:#b91c1c;font-weight:500" onclick="askApptAction('${a.id}','cancel')">Cancel appointment</button>
+        <button class="btn bsm" style="background:transparent;border:1px solid #E3E8F3;color:#9A6212;font-weight:500" onclick="askApptAction('${a.id}','noshow')">Mark as no-show</button>
+        <button class="btn bsm" style="background:transparent;border:1px solid #E3E8F3;color:#C0192A;font-weight:500" onclick="askApptAction('${a.id}','cancel')">Cancel appointment</button>
       </div>
     </div>`}`;
 }
@@ -509,10 +509,10 @@ function askApptAction(aid,kind,mode){
   ov.style.cssText='position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
   ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px">'
     +'<div style="font-size:18px;font-weight:700;margin-bottom:6px">'+(cancel?'Cancel this appointment?':'Mark as no-show?')+'</div>'
-    +'<div style="font-size:15px;margin-bottom:4px"><b>'+esc(who)+'</b></div><div style="font-size:14px;color:#4b5563;margin-bottom:10px">'+esc(when)+'</div>'
-    +'<div style="font-size:13px;color:#6b7280;margin-bottom:16px">'+(cancel?'The slot will be freed. You can reactivate it later.':'The patient is recorded as not having come, and a follow-up task is created.')+'</div>'
-    +'<button id="ask-keep" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700">'+(cancel?'Keep appointment':'Not a no-show')+'</button>'
-    +'<button id="ask-yes" style="width:100%;margin-top:12px;background:#fff;color:'+(cancel?'#b91c1c':'#b45309')+';border:1px solid '+(cancel?'#fca5a5':'#fcd34d')+';border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+(cancel?'Yes, cancel appointment':'Yes, mark as no-show')+'</button></div>';
+    +'<div style="font-size:15px;margin-bottom:4px"><b>'+esc(who)+'</b></div><div style="font-size:14px;color:#3B4768;margin-bottom:10px">'+esc(when)+'</div>'
+    +'<div style="font-size:13px;color:#5F6B88;margin-bottom:16px">'+(cancel?'The slot will be freed. You can reactivate it later.':'The patient is recorded as not having come, and a follow-up task is created.')+'</div>'
+    +'<button id="ask-keep" style="width:100%;background:#2F855A;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700">'+(cancel?'Keep appointment':'Not a no-show')+'</button>'
+    +'<button id="ask-yes" style="width:100%;margin-top:12px;background:#fff;color:'+(cancel?'#C0192A':'#9A6212')+';border:1px solid '+(cancel?'#E8A3AB':'#D69E2E')+';border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+(cancel?'Yes, cancel appointment':'Yes, mark as no-show')+'</button></div>';
   const close=()=>{document.removeEventListener('keydown',onKey);ov.remove()};
   const onKey=e=>{if(e.key==='Escape')close()};
   document.addEventListener('keydown',onKey);

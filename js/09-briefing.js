@@ -173,7 +173,7 @@ function renderBriefing(){
   if(doctorReviewTasks.length){
     h+=`<div class="bsec-hdr action">🩺 Doctor review (${doctorReviewTasks.length})</div>`;
     doctorReviewTasks.forEach(t=>{
-      h+=`<div class="tc" style="margin-bottom:10px;border-left:4px solid #b45309" id="btc-${t.id}">
+      h+=`<div class="tc" style="margin-bottom:10px;border-left:4px solid #9A6212" id="btc-${t.id}">
         <div class="tc-top">
           <div>
             <div class="tc-name">${escH(t.name)}</div>

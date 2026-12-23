@@ -34,12 +34,12 @@
     h+=last?(last.lines?`<div style="background:var(--greyl);border-radius:var(--r);padding:9px 11px;font-size:12.5px;margin-bottom:10px"><b>Given last time</b> (${esc(fmtDay(last.ts))}): ${last.lines.map(l=>esc(l.name)+' × '+l.qty).join(', ')}</div>`
       :'')
       :'<div style="font-size:12.5px;color:var(--texts);margin-bottom:8px">No earlier medicines on record for this patient.</div>';
-    if(co.dropped&&co.dropped.length)h+=`<div style="font-size:12px;color:#92400e;background:#fffbeb;border-radius:var(--r);padding:7px 10px;margin-bottom:8px">Not pre-selected (no longer stocked): ${co.dropped.map(esc).join(', ')}</div>`;
+    if(co.dropped&&co.dropped.length)h+=`<div style="font-size:12px;color:#7A4A0C;background:#fffbeb;border-radius:var(--r);padding:7px 10px;margin-bottom:8px">Not pre-selected (no longer stocked): ${co.dropped.map(esc).join(', ')}</div>`;
     h+='<div style="font-size:12px;font-weight:700;color:var(--texts);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Given this time</div>';
     if(!co.lines.length)h+='<div style="font-size:13px;color:var(--texts);padding:6px 0 8px">Nothing yet — add medicines below, or leave empty if none were given.</div>';
     co.lines.forEach((l,i)=>{const m=stockOf(l),before=m?m.qty:0,after=before-l.qty,min=m?m.min:0;
-      const bad=l.isNew||!m?true:after<0,col=(l.isNew||!m)?'#7c3aed':after<0?'#dc2626':after<min?'#dc2626':after===min?'#ea580c':'var(--texts)';
-      h+=`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(l.name)}${(l.isNew||!m)?' <span style="font-size:10px;background:#ede9fe;color:#6d28d9;border-radius:6px;padding:1px 6px">NEW</span>':''}</div>
+      const bad=l.isNew||!m?true:after<0,col=(l.isNew||!m)?'#4259A8':after<0?'#C0192A':after<min?'#C0192A':after===min?'#9A6212':'var(--texts)';
+      h+=`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(l.name)}${(l.isNew||!m)?' <span style="font-size:10px;background:#ede9fe;color:#4259A8;border-radius:6px;padding:1px 6px">NEW</span>':''}</div>
         <div style="font-size:12px;color:${col}">${(l.isNew||!m)?'new medicine — not in the stock list yet':`stock ${before} → ${after}`}</div></div>
         <button class="btn bo" style="padding:4px 11px;min-height:34px" onclick="coQty(${i},-1)" aria-label="less">−</button>
         <input type="number" inputmode="numeric" min="1" value="${l.qty}" style="width:54px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px" onchange="coQty(${i},0,this.value)">
@@ -58,7 +58,7 @@
     const hits=S.stock.filter(m=>!m.retired&&stockMatch(m,q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,8);
     const exact=S.stock.some(m=>norm(m.name)===norm(q));
     out.innerHTML=hits.map(m=>`<div class="pt-sr-row" onclick="coAddMed(${m.serial})"><div class="pt-sr-name">${esc(m.name)}</div><div class="pt-sr-det">${esc(m.type)} · stock ${m.qty}</div></div>`).join('')
-      +(exact?'':`<div class="pt-sr-row" onclick="coNewMed()" style="color:#6d28d9"><div class="pt-sr-name">➕ Add “${esc(S._co.newName)}” as a NEW medicine</div><div class="pt-sr-det">not in the stock list — it will be added</div></div>`);
+      +(exact?'':`<div class="pt-sr-row" onclick="coNewMed()" style="color:#4259A8"><div class="pt-sr-name">➕ Add “${esc(S._co.newName)}” as a NEW medicine</div><div class="pt-sr-det">not in the stock list — it will be added</div></div>`);
   };
   window.coBrowse=function(){
     openMedPicker({title:'Medicines given this time',allowNew:true,
@@ -86,11 +86,11 @@
     const co=S._co&&S._co.pid===c.p.id?S._co:{lines:[]};const lines=(co.lines||[]).filter(l=>l.qty>0);S._coCtx=c;co.mode='';co.flags=[];
     const row=l=>{const m=stockOf(l),isNew=l.isNew||!m,before=m?m.qty:0,after=before-l.qty,min=m?m.min:0;
       let flag='';
-      if(isNew)flag='<span style="color:#6d28d9">✨ New medicine — added to stock; its count needs setting</span>';
-      else if(after<0)flag=`<span style="color:#dc2626">🔴 No stock — will go to ${after}</span>`;
-      else if(after<min)flag=`<span style="color:#dc2626">🔴 Below minimum (${min})</span>`;
-      else if(after===min)flag=`<span style="color:#ea580c">🟠 At minimum (${min}) — reorder</span>`;
-      else if(after===min+1)flag='<span style="color:#d97706">🟡 Approaching minimum</span>';
+      if(isNew)flag='<span style="color:#4259A8">✨ New medicine — added to stock; its count needs setting</span>';
+      else if(after<0)flag=`<span style="color:#C0192A">🔴 No stock — will go to ${after}</span>`;
+      else if(after<min)flag=`<span style="color:#C0192A">🔴 Below minimum (${min})</span>`;
+      else if(after===min)flag=`<span style="color:#9A6212">🟠 At minimum (${min}) — reorder</span>`;
+      else if(after===min+1)flag='<span style="color:#9A6212">🟡 Approaching minimum</span>';
       return `<tr><td style="padding:6px 4px;border-bottom:1px solid var(--border)"><b>${esc(l.name)}</b><div style="font-size:12px">${flag}</div></td><td style="text-align:center;padding:6px 4px;border-bottom:1px solid var(--border)">${l.qty}</td>
         <td style="text-align:right;padding:6px 4px;border-bottom:1px solid var(--border);white-space:nowrap">${isNew?'—':before+' → <b>'+after+'</b>'}</td></tr>`};
     const pay=c.payMode==='notneeded'?'No payment':`₹${parseInt(c.amt).toLocaleString('en-IN')} collected`;
@@ -101,10 +101,10 @@
       :'<div style="background:var(--greyl);border-radius:var(--r);padding:10px;font-size:13px;margin-bottom:12px">No medicines given this visit.</div>';
     h+=`<div style="font-size:13px;margin-bottom:6px"><b>Payment:</b> ${esc(pay)}</div><div style="font-size:13px;margin-bottom:14px"><b>Follow-up:</b> ${esc(fu)}</div>`;
     if(lines.length){
-      h+=`<div class="sl" style="margin-bottom:6px">Will the medicines be couriered? <span style="color:#dc2626">*</span></div>
+      h+=`<div class="sl" style="margin-bottom:6px">Will the medicines be couriered? <span style="color:#C0192A">*</span></div>
         <div class="tg" id="cf-mode" style="margin-bottom:8px"><button class="to" data-v="No" onclick="coMode('No')">No</button><button class="to" data-v="Fully" onclick="coMode('Fully')">Yes — fully</button><button class="to" data-v="Partially" onclick="coMode('Partially')">Yes — partially</button></div>
         <div id="cf-partial" style="display:none;margin-bottom:8px;font-size:13px"><div style="color:var(--texts);margin-bottom:4px">Tick the medicines to courier:</div>${lines.map((l,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" class="cf-flag" data-i="${i}" onchange="coFlag()"> ${esc(l.name)} × ${l.qty}</label>`).join('')}</div>
-        <div id="cf-addr-wrap" style="display:none;margin-bottom:10px"><label class="fl">Delivery address <span style="color:#dc2626">*</span></label><textarea class="fi" id="cf-addr" rows="3" placeholder="Full delivery address" style="min-height:70px">${addr?esc(addr.addr):''}</textarea>${addr?`<div style="font-size:11px;color:var(--texts)">from the last courier (${esc(fmtDay(addr.ts))}) — change it if needed</div>`:''}</div>`}
+        <div id="cf-addr-wrap" style="display:none;margin-bottom:10px"><label class="fl">Delivery address <span style="color:#C0192A">*</span></label><textarea class="fi" id="cf-addr" rows="3" placeholder="Full delivery address" style="min-height:70px">${addr?esc(addr.addr):''}</textarea>${addr?`<div style="font-size:11px;color:var(--texts)">from the last courier (${esc(fmtDay(addr.ts))}) — change it if needed</div>`:''}</div>`}
     h+=`<div id="cf-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
       <button class="btn bgrs bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" onclick="coConfirmGo()">Proceed and Close</button>
       <button class="btn bo bfl" onclick="coBackToEdit()">Edit</button>`;

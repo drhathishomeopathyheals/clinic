@@ -9,15 +9,18 @@ html,body{height:100%;overflow:hidden}
 
 /* ── TOKENS ─────────────────────────────────────────────── */
 :root{
-  --red:#C0392B;--redl:#FEF0EF;--redm:#F5C4BE;--redd:#8B1A11;
-  --blue:#1A3A8F;--bluel:#EEF2FC;--bluem:#B5C5E8;
-  --green:#16A34A;--greenl:#F0FDF4;--greenm:#A7F3C0;--greend:#0D6B30;
-  --amber:#D97706;--amberl:#FFFBEB;--amberm:#FCD34D;--amberd:#92400E;
-  --grey:#6B7280;--greyl:#F9FAFB;--greym:#E5E7EB;
-  --bg:#F3F4F6;--border:#E5E7EB;--borders:#D1D5DB;
-  --text:#111827;--textm:#374151;--texts:#9CA3AF;
-  --sh:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
-  --sh-lg:0 8px 24px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);
+  /* DESIGN 1 - CALM NAVY. One family from the logo's two hues; soft and cool. */
+  --red:#4259A8;--redl:#EEF1FA;--redm:#D5DCF1;--redd:#2C3D83;          /* "brand action": the one main button, focus, today */
+  --blue:#2C3D83;--bluel:#EEF1FA;--bluem:#D5DCF1;                       /* deep navy: banner, key numbers */
+  --green:#2F855A;--greenl:#EAF6EF;--greenm:#BFE3CF;--greend:#276749;   /* success only */
+  --amber:#B7791F;--amberl:#FFF8E6;--amberm:#D69E2E;--amberd:#7A4A0C;   /* low / warning */
+  --crim:#C0192A;--criml:#FDECEE;--rose:#C9545F;                         /* crimson = alerts/danger only; rose = the thin signature line */
+  --tint:#E6EBF8;--edge:#A9B8E3;--navytxt:#243580;                       /* soft selected state */
+  --grey:#5F6B88;--greyl:#F6F8FC;--greym:#E7EBF4;
+  --bg:#F4F6FB;--border:#E3E8F3;--borders:#D3DAEA;
+  --text:#1B2340;--textm:#3B4768;--texts:#5F6B88;
+  --sh:0 1px 3px rgba(32,48,128,.08),0 1px 2px rgba(32,48,128,.05);
+  --sh-lg:0 8px 24px rgba(32,48,128,.14),0 2px 6px rgba(32,48,128,.06);
   --r:12px;--rl:20px;--r-sm:8px;--rp:100px;
   --fs-xs:11px;--fs-sm:13px;--fs-base:15px;--fs-md:17px;--fs-lg:20px;--fs-xl:24px;
   --lh-tight:1.25;--lh-base:1.55;
@@ -163,8 +166,8 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .qc{background:#fff;border-radius:14px;padding:16px;margin-bottom:10px;cursor:pointer;border:0.5px solid var(--border);transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .qc:active{transform:scale(.985);box-shadow:none;border-color:var(--redm)}
 @media(hover:hover){.qc:hover{box-shadow:0 4px 12px rgba(0,0,0,.08);border-color:var(--redm);transform:translateY(-1px)}}
-.qc.ci{background:#EEF2FC}
-.qc.ir{background:#F0FDF4}
+.qc.ci{background:#EEF1FA}
+.qc.ir{background:#EAF6EF}
 .qc.dn{opacity:.72}
 .qc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:12px}
 .qc-name{font-size:var(--fs-lg);font-weight:700;letter-spacing:-.01em;line-height:var(--lh-tight);color:var(--text)}
@@ -216,10 +219,10 @@ select.fi{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 
 /* ── BRIEFING SECTION HEADERS ────────────────────────────── */
 .bsec-hdr{font-size:11px;font-weight:700;padding:8px 12px;border-radius:var(--r);margin-bottom:8px;margin-top:4px}
-.bsec-hdr.fire{background:#FEF0EF;color:var(--red)}
-.bsec-hdr.calls{background:#EEF2FC;color:var(--blue)}
+.bsec-hdr.fire{background:#FDECEE;color:var(--red)}
+.bsec-hdr.calls{background:#EEF1FA;color:var(--blue)}
 .bsec-hdr.action{background:#FFFBEB;color:var(--amberd)}
-.bsec-hdr.tomorrow{background:#F0FDF4;color:var(--greend)}
+.bsec-hdr.tomorrow{background:#EAF6EF;color:var(--greend)}
 .bsec-hdr.eod{background:var(--greyl);color:var(--textm)}
 
 /* ── CALENDAR ────────────────────────────────────────────── */
@@ -330,8 +333,8 @@ body.desktop #voice-overlay{align-items:center}
 .pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);transition:var(--t-base)}
 .pin-dot.on{background:var(--red);border-color:var(--red)}
 .pin-pad{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;max-width:240px;margin:0 auto 16px}
-.pin-key{background:#E5E7EB;border:none;border-radius:var(--r);height:56px;font-size:var(--fs-xl);font-weight:700;cursor:pointer;font-family:inherit;transition:var(--t-fast)}
-.pin-key:active{background:#D1D5DB}
+.pin-key{background:#E3E8F3;border:none;border-radius:var(--r);height:56px;font-size:var(--fs-xl);font-weight:700;cursor:pointer;font-family:inherit;transition:var(--t-fast)}
+.pin-key:active{background:#D3DAEA}
 .pin-err{color:var(--red);font-size:var(--fs-sm);text-align:center;margin-bottom:12px;min-height:20px}
 
 /* ── HOVER STATES ────────────────────────────────────────── */
@@ -367,7 +370,7 @@ body.desktop .ana-cols-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .outcome-pill.op-notvisiting{border-color:var(--grey);color:var(--grey);}
 .outcome-pill.op-notvisiting.on{background:var(--grey);color:#fff;}
 .outcome-pill.op-notreachable{border-color:var(--grey);color:var(--grey);}
-.outcome-pill.op-notreachable.on{background:#374151;color:#fff;}
+.outcome-pill.op-notreachable.on{background:#3B4768;color:#fff;}
 
 .retry-badge{display:inline-block;padding:2px 7px;border-radius:999px;
   background:var(--amberl);color:var(--amberd);font-size:11px;font-weight:700;
@@ -611,3 +614,28 @@ body.desktop .qc:hover { box-shadow:0 4px 16px rgba(0,0,0,.1); }
 .stk-break{display:none}
 @media(max-width:700px){.stk-break{display:block;flex-basis:100%;height:0}}              /* phone: Receive + Add on the first line, the three tools on the second (no squeezed names) */
 body:has(#scr-stock.on) #fab{display:none!important}                                                  /* the quick-book button is not needed on the Stock page and used to cover the numbers */
+
+
+/* ================= DESIGN 1 · CALM NAVY (applied last, so it wins) ================= */
+.hdr,.hdr.blue{background:linear-gradient(135deg,#2C3D83,#222F6D);border-bottom:3px solid var(--rose);color:#fff}
+.btn.bgrs,.bp,.br{background:var(--red);color:#fff;border-color:var(--red)}                  /* the ONE main action: lighter blue */
+.bbl{background:var(--blue);color:#fff}
+/* inside lists and cards the buttons are gentle (only one solid action per screen) */
+.tc .bgrs,.qc .bgrs,.slot-item .bgrs,.tc .bp,.qc .bp,.tc .br,.qc .br,#stock-list .bgrs{background:var(--tint)!important;color:var(--navytxt)!important;border:1.5px solid var(--edge)!important}
+/* selected states: a soft tint with a thin edge, never a dark block */
+.to.on,.bo.on,.pb.on,.slot.on,.outcome-pill.on,.src-btn.on{background:var(--tint)!important;color:var(--navytxt)!important;border:1.5px solid var(--edge)!important;box-shadow:none!important}
+.cal-day.today .cal-num{background:var(--tint);color:var(--navytxt);border:1.5px solid var(--red)}
+.cal-day.sel .cal-num{background:var(--red);color:#fff}
+.pin-dot.on{background:var(--red);border-color:var(--red)}
+/* alerts and errors are the ONLY crimson */
+.nbadge{background:var(--crim)}.pin-err,.alert.al-r,.err{color:var(--crim)}
+.bsec-hdr{background:#EDF0F8;color:var(--textm)}.bsec-hdr.fire{background:var(--criml);color:#9B1C2A}
+/* focus ring: navy */
+.fi:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(66,89,168,.18)}
+/* Home tiles: one calm tone instead of four colours */
+.wh-ic{background:#EEF1FA!important;color:#2C3F86!important}
+/* the floating button: white with a navy edge (not a heavy dark circle) */
+.fab,body.desktop .fab{background:#fff!important;color:var(--navytxt)!important;border:2px solid var(--red)!important;box-shadow:0 4px 14px rgba(32,48,128,.22)!important}
+
+.slot-pill.uc{background:#9A6212}                                  /* white text on amber now passes (5.1:1) */
+a{color:var(--navytxt)}                                              /* links (phone numbers) in the palette's navy, not the browser's default blue */

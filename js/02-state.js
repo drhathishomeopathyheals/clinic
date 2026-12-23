@@ -35,7 +35,7 @@ function fmtDateSh(s){if(!s)return'';try{return new Date(s+'T12:00:00').toLocale
 function initials(a,b){return((a||'')[0]||'').toUpperCase()+((b||'')[0]||'').toUpperCase()}
 
 
-function avColor(n){const c=[['#F3F4F6','#374151'],['#F3F4F6','#374151'],['#F3F4F6','#374151'],['#F3F4F6','#374151'],['#F9FAFB','#6B7280']];return c[(n||'').charCodeAt(0)%5]||c[0]}
+function avColor(n){const c=[['#F4F6FB','#3B4768'],['#F4F6FB','#3B4768'],['#F4F6FB','#3B4768'],['#F4F6FB','#3B4768'],['#F6F8FC','#5F6B88']];return c[(n||'').charCodeAt(0)%5]||c[0]}
 
 
 

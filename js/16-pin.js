@@ -1,7 +1,7 @@
 // 16-PIN.JS — asks for the clinic PIN when the script requires one. The PIN lives only in this device's storage; revoking = change APP_PIN in the script.
 (function(){
   let ov=null,busy=false;
-  function msg(t,bad){const m=document.getElementById('pin-msg');if(m){m.textContent=t||'';m.style.color=bad?'#b91c1c':'#6b7280'}}
+  function msg(t,bad){const m=document.getElementById('pin-msg');if(m){m.textContent=t||'';m.style.color=bad?'#C0192A':'#5F6B88'}}
   // who is signed in on this device (shown as a small lock chip; tap it to lock the device so the next person enters their own PIN)
   function chip(){
     let u=null;try{u=JSON.parse(_ls('zalak_user')||'null')}catch(e){}
@@ -10,7 +10,7 @@
     if(!el){el=document.createElement('div');el.id='user-chip';el.title='Lock this device';
       el.onclick=()=>{if(confirm('Lock this device? The next person will need to enter their own PIN.'))window.lockApp()};document.body.appendChild(el)}
     const wide=window.innerWidth>=1000;
-    el.style.cssText='position:fixed;'+(wide?'right:12px;bottom:12px':'left:10px;bottom:calc(74px + env(safe-area-inset-bottom,0px))')+';z-index:8500;background:#fff;border:1px solid #d1d5db;border-radius:16px;padding:5px 11px;font:600 12px Arial,sans-serif;color:#374151;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer';
+    el.style.cssText='position:fixed;'+(wide?'right:12px;bottom:12px':'left:10px;bottom:calc(74px + env(safe-area-inset-bottom,0px))')+';z-index:8500;background:#fff;border:1px solid #D3DAEA;border-radius:16px;padding:5px 11px;font:600 12px Arial,sans-serif;color:#3B4768;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer';
     el.textContent='🔒 '+u.name;
   }
   window.userChip=chip;
@@ -21,9 +21,9 @@
     ov=document.createElement('div');ov.id='pin-ov';
     ov.style.cssText='position:fixed;inset:0;z-index:10000;background:#fff;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;padding:24px';
     ov.innerHTML='<div style="width:100%;max-width:340px;text-align:center"><div style="font-size:42px">🔒</div><div style="font-size:20px;font-weight:700;margin:6px 0 4px">Dr. Hathi\'s Homeopathy Heals</div>'
-      +'<div style="color:#6b7280;margin-bottom:16px">Enter your PIN to continue</div>'
-      +'<input id="pin-in" type="password" autocomplete="off" inputmode="text" placeholder="PIN" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:2px solid #d1d5db;border-radius:10px;text-align:center">'
-      +'<button id="pin-go" style="width:100%;margin-top:12px;background:#c0392b;color:#fff;border:0;border-radius:10px;padding:13px;font-size:16px;font-weight:700">Unlock</button>'
+      +'<div style="color:#5F6B88;margin-bottom:16px">Enter your PIN to continue</div>'
+      +'<input id="pin-in" type="password" autocomplete="off" inputmode="text" placeholder="PIN" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:2px solid #D3DAEA;border-radius:10px;text-align:center">'
+      +'<button id="pin-go" style="width:100%;margin-top:12px;background:#4259A8;color:#fff;border:0;border-radius:10px;padding:13px;font-size:16px;font-weight:700">Unlock</button>'
       +'<div id="pin-msg" style="min-height:20px;margin-top:10px;font-size:14px"></div></div>';
     document.body.appendChild(ov);
     const go=async()=>{

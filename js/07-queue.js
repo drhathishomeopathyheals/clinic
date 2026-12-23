@@ -17,7 +17,7 @@ function renderQueue(){
     if(groups[st])groups[st].push(p);
   });
   const labels={Waiting:'Waiting','Call In':'Called in','In Room':'In room','Checked Out':'Checked out today'};
-  const lcolors={Waiting:'#D97706','Call In':'#1A3A8F','In Room':'#166534','Checked Out':'#9CA3AF'};
+  const lcolors={Waiting:'#9A6212','Call In':'#2C3D83','In Room':'#166534','Checked Out':'#5F6B88'};
   let h='';
   Object.entries(groups).forEach(([st,list])=>{
     if(st==='Checked Out'&&!list.length)return;

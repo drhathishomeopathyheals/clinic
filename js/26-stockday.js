@@ -29,7 +29,7 @@
     box().innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:8px">Stock by day</h2>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><button class="btn bo" onclick="openStockDay(addDays_(S._sd.day,-1))" aria-label="Previous day">‹</button><input class="fi" id="sd-day" type="date" max="${todayStr()}" value="${day}" style="flex:1;color-scheme:light" onchange="openStockDay(this.value)"><button class="btn bo" ${day>=todayStr()?'disabled':''} onclick="openStockDay(addDays_(S._sd.day,1))" aria-label="Next day">›</button></div>
       <div style="font-size:13px;color:var(--texts);margin-bottom:10px"><b>${esc(nice(day))}</b> · received <b>${recv}</b> · given out <b>${given}</b> · ${rows.length} medicine${rows.length!==1?'s':''} moved</div>
-      ${rows.length?rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(r.name)}</div>${r.other.length?`<div style="font-size:11px;color:var(--texts)">${esc(r.other.map(e=>e.reason+(e.note?': '+e.note:'')).join(' · '))}</div>`:''}</div><div style="font-size:13px;color:#16a34a;min-width:34px;text-align:right">${r.ins?'+'+r.ins:''}</div><div style="font-size:13px;color:#dc2626;min-width:34px;text-align:right">${r.outs?r.outs:''}</div><div style="font-size:15px;font-weight:800;min-width:40px;text-align:right">${r.close}</div></div>`).join(''):'<div class="empty" style="padding:22px;text-align:center;color:var(--texts)">Nothing moved on this day.</div>'}
+      ${rows.length?rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(r.name)}</div>${r.other.length?`<div style="font-size:11px;color:var(--texts)">${esc(r.other.map(e=>e.reason+(e.note?': '+e.note:'')).join(' · '))}</div>`:''}</div><div style="font-size:13px;color:#2F855A;min-width:34px;text-align:right">${r.ins?'+'+r.ins:''}</div><div style="font-size:13px;color:#C0192A;min-width:34px;text-align:right">${r.outs?r.outs:''}</div><div style="font-size:15px;font-weight:800;min-width:40px;text-align:right">${r.close}</div></div>`).join(''):'<div class="empty" style="padding:22px;text-align:center;color:var(--texts)">Nothing moved on this day.</div>'}
       <div style="font-size:11px;color:var(--texts);margin:6px 0 10px">+ received · − given or removed · last figure = stock at the end of that day</div>
       <button class="btn bp bfl" onclick="stockDayCsv()">⬇ Download this month (Excel layout)</button>
       <button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Close</button>`;
@@ -75,7 +75,7 @@
   // =====================  ONE grouped stock task in the Briefing  =====================
   // The Briefing shows a single line ("N medicines need attention"); tapping it opens the individual items. Items clear BY THEMSELVES when the stock is
   // updated (a delivery, a count): nothing to tick "done". Each item can be marked ordered or discarded.
-  const COLOR={ok:'#16a34a',approaching:'#d97706',at:'#ea580c',below:'#dc2626',negative:'#dc2626',setup:'#7c3aed'};
+  const COLOR={ok:'#2F855A',approaching:'#9A6212',at:'#9A6212',below:'#C0192A',negative:'#C0192A',setup:'#4259A8'};
   const lvName={below:'Below minimum',at:'At minimum',negative:'Stock negative',setup:'Needs counting'};
   window.stockBadgeCount=function(){try{return courierPendingGroups().length+(stockReminders().items.length?1:0)}catch(e){return 0}};
   window.stockRemindersHtml=function(){
@@ -84,7 +84,7 @@
     const parts=[];if(c.below+c.at)parts.push((c.below+c.at)+' to reorder');if(c.setup)parts.push(c.setup+' to count');if(c.negative)parts.push(c.negative+' negative');
     let h='';
     if(!r.items.length&&r.ordered.length)h+=`<div class="sl" style="margin-top:14px">💊 Medicines stock</div>`;
-    if(r.items.length){const worst=c.negative||c.below?'#dc2626':c.at?'#ea580c':'#7c3aed';
+    if(r.items.length){const worst=c.negative||c.below?'#C0192A':c.at?'#9A6212':'#4259A8';
       h+=`<div class="sl" style="margin-top:14px">💊 Medicines stock</div><div class="tc" id="mr-all" style="margin-bottom:10px;border-left:4px solid ${worst}"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${r.items.length} medicine${r.items.length!==1?'s':''} need${r.items.length===1?'s':''} attention</div><div class="tc-det">${esc(parts.join(' · '))}</div><div class="tc-det">${esc(r.items.slice(0,3).map(x=>x.m.name).join(', '))}${r.items.length>3?' and '+(r.items.length-3)+' more':''}</div></div><div style="font-size:22px;font-weight:800;color:${worst}">${r.items.length}</div></div><div style="margin-top:8px"><button class="btn bp bfl" onclick="openStockTask()">Open the list</button></div></div>`}
     if(r.ordered.length)h+=`<div style="font-size:12px;color:var(--texts);margin:2px 0 10px">📦 ${r.ordered.length} ordered, waiting for delivery: ${esc(r.ordered.slice(0,3).map(({m})=>m.name).join(', '))}${r.ordered.length>3?'…':''}</div>`;
     return h;
@@ -135,13 +135,13 @@
 
   // =====================  End-of-day card: the automatic 10 pm WhatsApp summary  =====================
   const eodLine=d=>{
-    if(!d||d.error)return {c:'#6b7280',t:'Automatic 10 pm summary: could not check its status right now.'};
-    if(!d.configured)return {c:'#b45309',t:'⚠️ Automatic 10 pm WhatsApp summary is NOT set up yet'+(d.emailFallback?' (it will arrive by email only once scheduled).':'.')};
-    if(!d.triggers)return {c:'#b45309',t:'⚠️ WhatsApp is set up, but the 10 pm schedule is not switched on (run installDailySummary once).'};
+    if(!d||d.error)return {c:'#5F6B88',t:'Automatic 10 pm summary: could not check its status right now.'};
+    if(!d.configured)return {c:'#9A6212',t:'⚠️ Automatic 10 pm WhatsApp summary is NOT set up yet'+(d.emailFallback?' (it will arrive by email only once scheduled).':'.')};
+    if(!d.triggers)return {c:'#9A6212',t:'⚠️ WhatsApp is set up, but the 10 pm schedule is not switched on (run installDailySummary once).'};
     const st=d.status;
     if(!st)return {c:'#15803d',t:'✅ Automatic 10 pm summary is ON ('+d.provider+'). Nothing has been sent yet.'};
     if(st.ok)return {c:'#15803d',t:'✅ Automatic 10 pm summary is ON. Last sent '+st.at+' on WhatsApp.'};
-    return {c:'#b45309',t:'⚠️ The last summary ('+st.at+') could not go on WhatsApp: '+st.error+(st.emailed?' It was EMAILED to you instead.':'')};
+    return {c:'#9A6212',t:'⚠️ The last summary ('+st.at+') could not go on WhatsApp: '+st.error+(st.emailed?' It was EMAILED to you instead.':'')};
   };
   window.eodAutoStatus=async function(){
     const el=document.getElementById('eod-auto-t');if(!el)return;
@@ -161,7 +161,7 @@
     const root=document.getElementById('briefing-cnt');if(!root)return;const hdr=root.querySelector('.bsec-hdr.eod');if(!hdr)return;
     if(document.getElementById('eod-auto'))return;
     const card=hdr.nextElementSibling;if(!card)return;
-    card.insertAdjacentHTML('afterend','<div class="tc" id="eod-auto" style="margin-top:8px"><div id="eod-auto-t" style="font-size:12px;color:#6b7280;margin-bottom:8px">Checking the automatic summary…</div><button class="btn bo bsm bfl" id="eod-auto-btn" onclick="eodSendNow()">📲 Send the summary to WhatsApp now</button></div>');
+    card.insertAdjacentHTML('afterend','<div class="tc" id="eod-auto" style="margin-top:8px"><div id="eod-auto-t" style="font-size:12px;color:#5F6B88;margin-bottom:8px">Checking the automatic summary…</div><button class="btn bo bsm bfl" id="eod-auto-btn" onclick="eodSendNow()">📲 Send the summary to WhatsApp now</button></div>');
     eodAutoStatus();
   };
   const _rb=window.renderBriefing;

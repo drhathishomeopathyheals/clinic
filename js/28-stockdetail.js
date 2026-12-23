@@ -11,7 +11,7 @@
   window.stOrderPrompt=function(serial,after){
     const m=med(serial);if(!m)return;
     stockConfirm({title:'Mark as ordered?',positive:true,keep:'Cancel',yes:'Yes, I ordered it',
-      body:`How many of <b>${esc(m.name)}</b> did you order?<input id="so-qty-ask" type="number" min="1" step="1" inputmode="numeric" value="${stockSuggestQty(m)}" style="display:block;width:100%;box-sizing:border-box;margin:10px 0 8px;padding:12px;font-size:20px;text-align:center;border:1px solid #d1d5db;border-radius:10px"><span style="font-size:13px">It disappears from the reminders until the delivery is received. Your stock does not change.</span>`,
+      body:`How many of <b>${esc(m.name)}</b> did you order?<input id="so-qty-ask" type="number" min="1" step="1" inputmode="numeric" value="${stockSuggestQty(m)}" style="display:block;width:100%;box-sizing:border-box;margin:10px 0 8px;padding:12px;font-size:20px;text-align:center;border:1px solid #D3DAEA;border-radius:10px"><span style="font-size:13px">It disappears from the reminders until the delivery is received. Your stock does not change.</span>`,
       collect:()=>Number((document.getElementById('so-qty-ask')||{}).value),
       validate:q=>(!Number.isInteger(q)||q<1)?'Enter how many you ordered (a whole number, 1 or more).':'',
       onYes:async q=>{const d=await act(serial,{op:'ordered',value:'1',qty:q},'Mark as ordered');if(!d)return;refresh();if(document.getElementById('stock-mov').classList.contains('on')&&document.getElementById('sd-qty'))openStockDetail(serial);if(after)after();
@@ -49,14 +49,14 @@
   window.openStockDetail=async function(serial){
     const m=med(serial);if(!m)return;
     const box=document.getElementById('stock-mov-cnt'),lv=m.setup?'setup':(window.stockWordFor?(m.qty<0?'negative':m.qty<=0?'out':m.qty<=m.min?'low':'ok'):'ok');
-    const COL={ok:'#16a34a',low:'#ea580c',out:'#dc2626',negative:'#dc2626',setup:'#7c3aed'},WORDS={ok:'OK',low:'Low',out:'Out of stock',negative:'Out — stock negative',setup:'Needs counting'};
+    const COL={ok:'#276749',low:'#9A6212',out:'#C0192A',negative:'#C0192A',setup:'#4259A8'},WORDS={ok:'OK',low:'Low',out:'Out of stock',negative:'Out — stock negative',setup:'Needs counting'};
     const c=COL[lv],types=medTypeList().all.concat(m.type&&medTypeList().all.indexOf(m.type)<0?[m.type]:[]);
-    const ordLine=m.ordered?`<div id="sd-ordered" style="margin-top:4px;font-size:13px;color:#b45309;font-weight:600">📦 Ordered${m.orderedQty?' '+m.orderedQty:''} on ${esc(fmtDateSh(m.ordered))}</div>`:'';
+    const ordLine=m.ordered?`<div id="sd-ordered" style="margin-top:4px;font-size:13px;color:#9A6212;font-weight:600">📦 Ordered${m.orderedQty?' '+m.orderedQty:''} on ${esc(fmtDateSh(m.ordered))}</div>`:'';
     box.innerHTML=`<input type="hidden" id="sd-serial" value="${m.serial}">
       <h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:2px">${esc(m.name)}</h2>
       <div style="font-size:13px;color:var(--texts);margin-bottom:10px">${esc(m.type)} · serial ${m.serial}${m.retired?' · <b>Retired</b>':''}</div>
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;background:var(--greyl);border-radius:var(--r);padding:12px"><div style="font-size:36px;font-weight:800;color:${c};line-height:1" id="sd-qty">${m.qty}</div><div style="flex:1"><div style="font-weight:700;color:${c}" id="sd-state">${WORDS[lv]}</div><div style="font-size:13px;color:var(--texts)">minimum ${m.min}</div>${ordLine}</div></div>
-      ${m.setup?`<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:var(--r);padding:12px;margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">New medicine — set it up</div><div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1"><label class="fl">Real stock count</label><input class="fi" id="sd-su-qty" type="number" inputmode="numeric" min="0" value="${Math.max(0,m.qty)}"></div><div style="flex:1"><label class="fl">Minimum order level</label><input class="fi" id="sd-su-min" type="number" inputmode="numeric" min="0" value="${m.min}"></div></div><button class="btn bgrs bfl" onclick="stockFinishSetup(${m.serial})">Finish setup</button></div>`:''}
+      ${m.setup?`<div style="background:#EEF1FA;border:1px solid #D5DCF1;border-radius:var(--r);padding:12px;margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">New medicine — set it up</div><div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1"><label class="fl">Real stock count</label><input class="fi" id="sd-su-qty" type="number" inputmode="numeric" min="0" value="${Math.max(0,m.qty)}"></div><div style="flex:1"><label class="fl">Minimum order level</label><input class="fi" id="sd-su-min" type="number" inputmode="numeric" min="0" value="${m.min}"></div></div><button class="btn bgrs bfl" onclick="stockFinishSetup(${m.serial})">Finish setup</button></div>`:''}
       ${m.retired?`<button class="btn bo bfl" style="margin-bottom:14px" onclick="stockRetire(${m.serial},0)">↩ Restore this medicine</button>`:`
       <div class="sl" style="margin-bottom:6px">Received a delivery</div>
       <div style="display:flex;gap:8px"><input class="fi" id="sd-recv" type="number" inputmode="numeric" min="1" placeholder="How many arrived?" style="flex:1;min-width:0" oninput="sdPreview('recv')"><button class="btn bgrs" style="min-width:96px;min-height:48px;font-weight:700" onclick="stockReceive(${m.serial})">Add</button></div>
@@ -74,9 +74,9 @@
         <div id="sd-save-wrap" style="display:none"><button class="btn bgrs bfl" onclick="stockSaveDetails(${m.serial})">Save changes</button></div></div></details>
       <div class="sl" style="margin-bottom:6px">Recent changes</div><div id="sd-hist" style="font-size:13px;color:var(--texts)">Loading…</div>
       <button class="btn bo bfl" style="margin-top:14px" onclick="closeM('stock-mov')">Close</button>
-      ${m.retired?'':`<div style="text-align:center;margin-top:18px"><a href="#" id="sd-retire" onclick="stockRetire(${m.serial},1);return false" style="color:#b91c1c;font-size:13px;text-decoration:underline">Retire this medicine…</a></div>`}`;
+      ${m.retired?'':`<div style="text-align:center;margin-top:18px"><a href="#" id="sd-retire" onclick="stockRetire(${m.serial},1);return false" style="color:#C0192A;font-size:13px;text-decoration:underline">Retire this medicine…</a></div>`}`;
     document.getElementById('stock-mov').classList.add('on');
     const h=await stockHistory(m.serial),he=document.getElementById('sd-hist');
-    if(he)he.innerHTML=h.length?h.map(r=>{const ch=Number(r[3]),bal=r[4];return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)"><span>${esc(String(r[0]).slice(0,17))} · ${esc(r[5])}${r[7]?' · '+esc(r[7]):''}${r[10]?' · '+esc(r[10]):''}</span><b style="color:${ch<0?'#dc2626':ch>0?'#16a34a':'inherit'};white-space:nowrap">${ch>0?'+':''}${ch||''}${ch?' ':''}→ ${esc(bal)}</b></div>`}).join(''):'No changes recorded yet';
+    if(he)he.innerHTML=h.length?h.map(r=>{const ch=Number(r[3]),bal=r[4];return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)"><span>${esc(String(r[0]).slice(0,17))} · ${esc(r[5])}${r[7]?' · '+esc(r[7]):''}${r[10]?' · '+esc(r[10]):''}</span><b style="color:${ch<0?'#C0192A':ch>0?'#2F855A':'inherit'};white-space:nowrap">${ch>0?'+':''}${ch||''}${ch?' ':''}→ ${esc(bal)}</b></div>`}).join(''):'No changes recorded yet';
   };
 })();

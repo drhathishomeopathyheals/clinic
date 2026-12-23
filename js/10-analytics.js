@@ -44,15 +44,15 @@ function renderAnalytics(toggleHTML=''){
   const topS=Object.entries(sources).sort((a,b)=>b[1]-a[1]);const maxS=topS[0]?.[1]||1;
   let h=toggleHTML+`<div class="psel">${['yesterday','today','week','month','3m','year','all'].map(p=>`<button class="pb${S.period===p?' on':''}" onclick="setPeriod('${p}')">${{yesterday:'Yest.',today:'Today',week:'Week',month:'Month','3m':'3M',year:'Year',all:'All'}[p]}</button>`).join('')}</div>
   <div class="stats3">
-    <div class="sbox" onclick="showDrill('all','All patients')"><div class="sbox-n" style="color:#111827">${total}</div><div class="sbox-l">Total patients</div></div>
+    <div class="sbox" onclick="showDrill('all','All patients')"><div class="sbox-n" style="color:#1B2340">${total}</div><div class="sbox-l">Total patients</div></div>
     <div class="sbox"><div class="sbox-n" style="color:var(--greend)">${fmtRev(rev)}</div><div class="sbox-l">Revenue${courierAll>0?`<div style="font-size:10px;font-weight:500;margin-top:2px">of which courier ${fmtRev(courierAll)}</div>`:''}</div></div>
     <div class="sbox" onclick="showDrill('repeat','Repeat patients')"><div class="sbox-n" style="color:var(--greend)">${repeat}</div><div class="sbox-l">Repeat patients</div></div>
-    <div class="sbox"><div class="sbox-n" style="color:#111827">${fmtRev(avg)}</div><div class="sbox-l">Avg per patient</div></div>
+    <div class="sbox"><div class="sbox-n" style="color:#1B2340">${fmtRev(avg)}</div><div class="sbox-l">Avg per patient</div></div>
   </div>
   ${ms.visits?`<div class="stats3" style="margin-bottom:14px">
-    <div class="sbox" onclick="showDrill('meds','Visits with medicines')"><div class="sbox-n" style="color:#111827">${ms.visits}</div><div class="sbox-l">Visits with medicines</div></div>
-    <div class="sbox"><div class="sbox-n" style="color:#111827">${ms.units}</div><div class="sbox-l">Medicines given (units)</div></div>
-    <div class="sbox" onclick="showDrill('courier','Couriered visits')"><div class="sbox-n" style="color:#1d4ed8">${ms.courierVisits}</div><div class="sbox-l">Couriers${ms.courierVisits?`<div style="font-size:10px;font-weight:500;margin-top:2px">${ms.pending} pending · ${ms.done} done</div>`:''}</div></div>
+    <div class="sbox" onclick="showDrill('meds','Visits with medicines')"><div class="sbox-n" style="color:#1B2340">${ms.visits}</div><div class="sbox-l">Visits with medicines</div></div>
+    <div class="sbox"><div class="sbox-n" style="color:#1B2340">${ms.units}</div><div class="sbox-l">Medicines given (units)</div></div>
+    <div class="sbox" onclick="showDrill('courier','Couriered visits')"><div class="sbox-n" style="color:#4259A8">${ms.courierVisits}</div><div class="sbox-l">Couriers${ms.courierVisits?`<div style="font-size:10px;font-weight:500;margin-top:2px">${ms.pending} pending · ${ms.done} done</div>`:''}</div></div>
   </div>
   ${ms.top.length?`<div style="background:#fff;border-radius:var(--r);padding:12px;margin-bottom:14px;box-shadow:var(--sh)"><div style="font-size:13px;color:var(--texts);font-weight:600;margin-bottom:6px">Most given medicines</div>${ms.top.map(([n,q])=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${escH(n)}</span><b>${q}</b></div>`).join('')}</div>`:''}`:''}
   <div style="background:#fff;border-radius:var(--r);padding:12px;margin-bottom:14px;box-shadow:var(--sh)">

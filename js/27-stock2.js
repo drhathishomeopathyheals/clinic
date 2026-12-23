@@ -6,7 +6,7 @@
   const todayLong=()=>new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
   // ---- plain words: OK / Low / Out (+ Needs counting) ----
   const lvl=m=>m.setup?'setup':m.qty<0?'negative':m.qty<=0?'out':m.qty<=m.min?'low':'ok';
-  const WORD={ok:{t:'OK',c:'#16a34a'},low:{t:'Low',c:'#ea580c'},out:{t:'Out of stock',c:'#dc2626'},negative:{t:'Out — stock negative',c:'#dc2626'},setup:{t:'Needs counting',c:'#7c3aed'},retired:{t:'Retired',c:'#6b7280'}};
+  const WORD={ok:{t:'OK',c:'#276749'},low:{t:'Low',c:'#9A6212'},out:{t:'Out of stock',c:'#C0192A'},negative:{t:'Out — stock negative',c:'#C0192A'},setup:{t:'Needs counting',c:'#4259A8'},retired:{t:'Retired',c:'#5F6B88'}};
   window.stockWordFor=function(m,level){if(level==='negative')return WORD.negative.t;if(level==='setup')return WORD.setup.t;if(m.qty<=0)return WORD.out.t;if(level==='ok'||level==='approaching')return WORD.ok.t;return WORD.low.t};
   const suggestQty=m=>m.qty<0?2*m.min+Math.abs(m.qty):Math.max(1,2*m.min-m.qty);          // order enough to bring the stock back to twice its minimum
   window.stockSuggestQty=suggestQty;
@@ -24,7 +24,7 @@
     const view=S.stockView||'compact',sortBy=S.stockSortBy||'urgency',tf=S.stockType||'All';
     const act=S.stock.filter(m=>!m.retired),retired=S.stock.filter(m=>m.retired);
     const cnt={all:act.length,low:0,out:0,setup:0,retired:retired.length};act.forEach(m=>{const l=lvl(m);if(l==='low')cnt.low++;else if(l==='out'||l==='negative')cnt.out++;if(m.setup)cnt.setup++});
-    const chip=(k,t,n,col)=>{const on=S.stockF===k;return `<button class="to${on?' on':''}" style="${on?(col?'background:'+col+';border-color:'+col+';':'')+'color:#fff;font-weight:700;':(col&&n?'color:'+col+';font-weight:700;':'')}white-space:nowrap" onclick="stockFilter('${k}')">${t} ${n}</button>`};
+    const SOFTC={low:['#FFF4DC','#9A6212','#D69E2E'],out:['#FDECEE','#C0192A','#E8A3AB'],setup:['#E6EBF8','#243580','#A9B8E3']};const chip=(k,t,n,col)=>{const on=S.stockF===k;const sc=SOFTC[k==='setup'?'setup':k];return `<button class="to${on?' on':''}" style="${on?(sc?'background:'+sc[0]+' !important;color:'+sc[1]+' !important;border:1.5px solid '+sc[2]+' !important;':'')+'font-weight:700;':(col&&n?'color:'+col+';font-weight:700;':'')}white-space:nowrap" onclick="stockFilter('${k}')">${t} ${n}</button>`};
     if(chips)chips.innerHTML=chip('all','All',cnt.all)+chip('low','Low',cnt.low,WORD.low.c)+chip('out','Out',cnt.out,WORD.out.c)+(cnt.setup?chip('setup','To count',cnt.setup,WORD.setup.c):'')+(cnt.retired?chip('retired','Retired',cnt.retired):'');
     const tl=medTypeList().present,tc={};act.forEach(m=>{const t=m.type||'Unspecified';tc[t]=(tc[t]||0)+1});
     if(types)types.innerHTML='';
@@ -37,7 +37,7 @@
     const rk=m=>{const l=lvl(m);return l==='negative'||l==='out'?0:l==='low'?1:l==='setup'?2:3};
     rows.sort(sortBy==='az'?(a,b)=>a.name.localeCompare(b.name):sortBy==='type'?(a,b)=>String(a.type).localeCompare(String(b.type))||a.name.localeCompare(b.name):(a,b)=>rk(a)-rk(b)||a.qty-b.qty||a.name.localeCompare(b.name));
     const nTypeless=act.filter(m=>(m.type||'Unspecified')==='Unspecified').length;
-    const health=(cnt.setup||nTypeless)&&S.stockF!=='retired'?`<div id="stock-health-nudge" onclick="openStockHealth()" role="button" aria-label="Stock health" tabindex="0" style="grid-column:1/-1;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:10px 12px;margin-bottom:10px;cursor:pointer;font-size:13px"><b>🩺</b> ${[nTypeless?nTypeless+' without a type':'',cnt.setup?cnt.setup+' to count':''].filter(Boolean).join(' · ')} <span style="color:var(--blue);font-weight:700">→ Fix</span></div>`:'';
+    const health=(cnt.setup||nTypeless)&&S.stockF!=='retired'?`<div id="stock-health-nudge" onclick="openStockHealth()" role="button" aria-label="Stock health" tabindex="0" style="grid-column:1/-1;background:#EEF1FA;border:1px solid #D5DCF1;border-radius:12px;padding:10px 12px;margin-bottom:10px;cursor:pointer;font-size:13px"><b>🩺</b> ${[nTypeless?nTypeless+' without a type':'',cnt.setup?cnt.setup+' to count':''].filter(Boolean).join(' · ')} <span style="color:var(--blue);font-weight:700">→ Fix</span></div>`:'';
     const w=m=>S.stockF==='retired'?WORD.retired:WORD[lvl(m)];
     const rowHtml=m=>{const x=w(m);return view==='cards'
       ?`<div class="tc" role="button" tabindex="0" onclick="openStockDetail(${m.serial})" style="border-left:4px solid ${x.c};cursor:pointer"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(m.name)}</div><div class="tc-det">${esc(m.type)} · minimum ${m.min}${m.alias?' · '+esc(m.alias):''}${m.ordered?` · <b>ordered${m.orderedQty?' '+m.orderedQty:''} ${esc(fmtDateSh(m.ordered))}</b>`:''}</div></div><div style="text-align:right;flex-shrink:0"><div style="font-size:24px;font-weight:800;color:${x.c};line-height:1">${m.qty}</div><div style="font-size:11px;color:${x.c}">${x.t}</div></div></div></div>`
@@ -49,7 +49,7 @@
     const act=S.stock.filter(m=>!m.retired),setup=act.filter(m=>m.setup),typeless=act.filter(m=>(m.type||'Unspecified')==='Unspecified').sort((a,b)=>a.name.localeCompare(b.name));
     document.getElementById('stock-mov').classList.add('on');
     const tOpts=medTypeList().all.filter(t=>t!=='Unspecified');
-    const tick=ok=>ok?'<span style="color:#16a34a;font-weight:800">✓</span>':'<span style="color:#ea580c;font-weight:800">○</span>';
+    const tick=ok=>ok?'<span style="color:#2F855A;font-weight:800">✓</span>':'<span style="color:#9A6212;font-weight:800">○</span>';
     let h=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Stock health</h2><div style="font-size:13px;color:var(--texts);margin-bottom:12px">Three one-time jobs that make the reminders useful. Do them in any order.</div>`;
     h+=`<div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px"><div style="font-weight:700">${tick(!setup.length)} 1. Count the stock</div>${setup.length?`<div style="font-size:13px;color:var(--texts);margin:4px 0 8px">${setup.length} medicine${setup.length!==1?'s have':' has'} no stock figure yet.</div><button class="btn bp bsm" onclick="openStockTask()">Count them</button>`:'<div style="font-size:13px;color:var(--texts)">Every medicine has been counted.</div>'}</div>`;
     h+=`<div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px"><div style="font-weight:700">${tick(!typeless.length)} 2. Give every medicine a type</div>`;

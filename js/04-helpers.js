@@ -147,9 +147,9 @@ function showReviewNudge(cardId, mobile, name, complaint, amount){
   if(document.getElementById(nudgeId)) return;
   const div = document.createElement('div');
   div.id = nudgeId;
-  div.style.cssText = 'background:#FFF8E1;border-radius:8px;padding:10px 12px;margin-top:10px;border:0.5px solid #FCD34D';
+  div.style.cssText = 'background:#FFF8E1;border-radius:8px;padding:10px 12px;margin-top:10px;border:0.5px solid #D69E2E';
   div.innerHTML = `
-    <div style="font-size:12px;font-weight:700;color:#92400E;margin-bottom:6px">⭐ Patient seems happy — ask for a Google review?</div>
+    <div style="font-size:12px;font-weight:700;color:#7A4A0C;margin-bottom:6px">⭐ Patient seems happy — ask for a Google review?</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn bam bxs" onclick="sendReviewLink('${cardId}','${mobile}','${name}','${complaint||''}','${amount||''}')">⭐ Send WA review link</button>
       <button class="btn bo bxs" onclick="document.getElementById('nudge-${cardId}')?.remove()">Skip</button>

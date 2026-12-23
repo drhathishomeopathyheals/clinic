@@ -87,9 +87,9 @@
     const ov=document.createElement('div');ov.id='nm-ask';
     ov.style.cssText='position:fixed;inset:0;z-index:9650;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
     ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:8px">No mobile number?</div>'
-      +'<div style="font-size:14px;color:#4b5563;margin-bottom:16px;line-height:1.4">Without a number there can be <b>no follow-up call, reminder or WhatsApp</b> for this patient. Add them anyway only if they prefer not to share it.</div>'
-      +'<button id="nm-no" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">Go back and add the number</button>'
-      +'<button id="nm-yes" style="width:100%;margin-top:10px;background:#fff;color:#1d4ed8;border:1px solid #d1d5db;border-radius:12px;padding:11px;font-size:14px;font-weight:600">Add without a mobile number</button></div>';
+      +'<div style="font-size:14px;color:#3B4768;margin-bottom:16px;line-height:1.4">Without a number there can be <b>no follow-up call, reminder or WhatsApp</b> for this patient. Add them anyway only if they prefer not to share it.</div>'
+      +'<button id="nm-no" style="width:100%;background:#2F855A;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">Go back and add the number</button>'
+      +'<button id="nm-yes" style="width:100%;margin-top:10px;background:#fff;color:#4259A8;border:1px solid #D3DAEA;border-radius:12px;padding:11px;font-size:14px;font-weight:600">Add without a mobile number</button></div>';
     const close=()=>ov.remove();document.body.appendChild(ov);
     ov.querySelector('#nm-no').onclick=()=>{close();try{document.getElementById('a-mob').focus()}catch(e){}};
     ov.querySelector('#nm-yes').onclick=function(){this.disabled=true;close();if(onYes)onYes()};

@@ -36,7 +36,7 @@
     const g=groups();S._rvGroups=g;if(!g.length)return '';
     let h=`<div class="sl" style="margin-top:14px">⭐ Ask for a Google review (${g.length})</div>`;
     g.forEach((c,i)=>{const first=c.name.split(' ')[0],late=c.due<todayStr(0);
-      h+=`<div class="tc" id="rv-${i}" style="margin-bottom:10px;border-left:4px solid #d97706"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(c.name)}</div>
+      h+=`<div class="tc" id="rv-${i}" style="margin-bottom:10px;border-left:4px solid #9A6212"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(c.name)}</div>
         <div class="tc-det">${esc(c.mobile)} · ${esc(c.detail||'')}${late?` · due ${esc(fmtDateSh(c.due))}`:''}</div></div><span class="badge b-amber">REVIEW</span></div>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><a class="btn bgr" style="flex:1;min-width:110px;text-decoration:none;text-align:center" href="${waLink(c.mobile,reviewMessage(first))}" target="_blank" rel="noopener">💬 WhatsApp</a>
         <button class="btn bgrs" style="flex:1;min-width:90px" onclick="reviewSent(${i})">✓ Sent</button><button class="btn bsl" onclick="reviewDismiss(${i})">Dismiss</button></div></div>`});

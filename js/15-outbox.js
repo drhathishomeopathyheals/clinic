@@ -27,7 +27,7 @@
     const n=load().length;let el=document.getElementById('ob-bar');
     if(!n){if(el)el.remove();return}
     if(!el){el=document.createElement('div');el.id='ob-bar';
-      el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9000;background:#b91c1c;color:#fff;font:600 14px Arial,sans-serif;padding:10px 16px;border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;text-align:center';
+      el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9000;background:#C0192A;color:#fff;font:600 14px Arial,sans-serif;padding:10px 16px;border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;text-align:center';
       el.onclick=()=>window.openOutbox();document.body.appendChild(el)}
     el.textContent='⚠️ '+n+(n===1?' entry':' entries')+' not saved — tap to review';
   }
@@ -89,11 +89,11 @@
   function render(){
     let ov=document.getElementById('ob-modal');if(!ov)return;
     const a=load().slice().sort((x,y)=>x.at-y.at);
-    const rows=a.map(r=>'<div style="border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin:8px 0"><div style="font-weight:700;font-size:14px">'+esc(r.label)+'</div>'
-      +'<div style="font-size:12px;color:'+(r.blocked?'#b91c1c':'#6b7280')+';margin:3px 0 8px">'+clock(r.at)+' · '+esc(r.msg||'waiting to be saved')+'</div>'
-      +'<button data-act="retry" data-key="'+esc(r.key)+'" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:600;margin-right:8px"'+(r.blocked?' disabled style="opacity:.4"':'')+'>Retry</button>'
-      +'<button data-act="discard" data-key="'+esc(r.key)+'" style="background:#fff;color:#b91c1c;border:1px solid #fca5a5;border-radius:8px;padding:7px 14px;font-weight:600">Discard</button></div>').join('');
-    ov.querySelector('#ob-list').innerHTML=a.length?rows:'<div style="padding:16px;text-align:center;color:#16a34a;font-weight:600">✅ Everything is saved</div>';
+    const rows=a.map(r=>'<div style="border:1px solid #E3E8F3;border-radius:12px;padding:10px 12px;margin:8px 0"><div style="font-weight:700;font-size:14px">'+esc(r.label)+'</div>'
+      +'<div style="font-size:12px;color:'+(r.blocked?'#C0192A':'#5F6B88')+';margin:3px 0 8px">'+clock(r.at)+' · '+esc(r.msg||'waiting to be saved')+'</div>'
+      +'<button data-act="retry" data-key="'+esc(r.key)+'" style="background:#2F855A;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:600;margin-right:8px"'+(r.blocked?' disabled style="opacity:.4"':'')+'>Retry</button>'
+      +'<button data-act="discard" data-key="'+esc(r.key)+'" style="background:#fff;color:#C0192A;border:1px solid #E8A3AB;border-radius:8px;padding:7px 14px;font-weight:600">Discard</button></div>').join('');
+    ov.querySelector('#ob-list').innerHTML=a.length?rows:'<div style="padding:16px;text-align:center;color:#2F855A;font-weight:600">✅ Everything is saved</div>';
     ov.querySelector('#ob-all').style.display=a.length>1?'inline-block':'none';
   }
   window.openOutbox=function(){
@@ -101,8 +101,8 @@
     const ov=document.createElement('div');ov.id='ob-modal';
     ov.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif';
     ov.innerHTML='<div style="background:#fff;border-radius:16px;width:92vw;max-width:560px;max-height:80vh;overflow:auto;padding:18px"><div style="font-size:18px;font-weight:700">Not saved yet</div>'
-      +'<div style="font-size:13px;color:#6b7280;margin:6px 0 10px">These entries are on <b>this device only</b> — they are not in the sheet yet. Tap <b>Retry</b> when the connection is back. If one cannot be saved, write it on paper and discard it.</div>'
-      +'<div id="ob-list"></div><div style="margin-top:12px;text-align:right"><button id="ob-all" style="background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:600;margin-right:8px">Retry all</button><button id="ob-close" style="background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 16px;font-weight:600">Close</button></div></div>';
+      +'<div style="font-size:13px;color:#5F6B88;margin:6px 0 10px">These entries are on <b>this device only</b> — they are not in the sheet yet. Tap <b>Retry</b> when the connection is back. If one cannot be saved, write it on paper and discard it.</div>'
+      +'<div id="ob-list"></div><div style="margin-top:12px;text-align:right"><button id="ob-all" style="background:#4259A8;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:600;margin-right:8px">Retry all</button><button id="ob-close" style="background:#fff;border:1px solid #D3DAEA;border-radius:8px;padding:8px 16px;font-weight:600">Close</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click',async e=>{
       const b=e.target.closest('button');if(!b){if(e.target===ov)ov.remove();return}

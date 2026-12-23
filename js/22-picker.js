@@ -45,11 +45,11 @@
     const keys=Object.keys(groups).sort();
     list.innerHTML=rows.length?keys.map(g=>`<div data-g="${g}" style="position:sticky;top:0;background:#fff;z-index:1;padding:6px 0 2px;font-size:12px;font-weight:800;color:var(--blue)">${g}</div>`+groups[g].map(m=>{const c=o.getQty(m.serial)||0;
       return `<div onclick="mpTap(${m.serial})" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(m.name)}</div><div style="font-size:12px;color:var(--texts)">${esc(m.type)} · stock ${m.qty}${m.alias?' · '+esc(m.alias):''}</div></div>`
-        +(c?`<div style="display:flex;gap:6px;align-items:center" onclick="event.stopPropagation()"><button class="btn bo" style="padding:2px 11px;min-height:34px" onclick="mpDec(${m.serial})" aria-label="less">−</button><b style="min-width:22px;text-align:center">${c}</b><button class="btn bo" style="padding:2px 11px;min-height:34px" onclick="mpTap(${m.serial})" aria-label="more">+</button></div>`:'<div style="color:#16a34a;font-size:24px;line-height:1">＋</div>')+'</div>'}).join('')).join('')
+        +(c?`<div style="display:flex;gap:6px;align-items:center" onclick="event.stopPropagation()"><button class="btn bo" style="padding:2px 11px;min-height:34px" onclick="mpDec(${m.serial})" aria-label="less">−</button><b style="min-width:22px;text-align:center">${c}</b><button class="btn bo" style="padding:2px 11px;min-height:34px" onclick="mpTap(${m.serial})" aria-label="more">+</button></div>`:'<div style="color:#2F855A;font-size:24px;line-height:1">＋</div>')+'</div>'}).join('')).join('')
       :'<div style="padding:24px;text-align:center;color:var(--texts)">No medicine matches.</div>';
     document.getElementById('mp-idx').innerHTML=(st.q||keys.length<4)?'':keys.map(g=>`<div onclick="mpIdx('${g}')" style="cursor:pointer;padding:0 6px">${g}</div>`).join('');
     const nb=document.getElementById('mp-new'),q=(st.q||'').trim();
-    if(o.allowNew&&q&&!S.stock.some(m=>norm(m.name)===norm(q))){nb.style.display='block';nb.innerHTML=`<button class="btn bo bfl" style="color:#6d28d9" onclick="mpNew()">➕ Add “${esc(q)}” as a NEW medicine</button>`}else{nb.style.display='none';nb.innerHTML=''}
+    if(o.allowNew&&q&&!S.stock.some(m=>norm(m.name)===norm(q))){nb.style.display='block';nb.innerHTML=`<button class="btn bo bfl" style="color:#4259A8" onclick="mpNew()">➕ Add “${esc(q)}” as a NEW medicine</button>`}else{nb.style.display='none';nb.innerHTML=''}
     if(keepScroll)list.scrollTop=keep;
   }
 })();

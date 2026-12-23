@@ -15,9 +15,9 @@
     if(document.getElementById('cp-ask'))return;
     const ov=document.createElement('div');ov.id='cp-ask';
     ov.style.cssText='position:fixed;inset:0;z-index:9650;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
-    ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:8px">'+esc(o.title)+'</div><div style="font-size:14px;color:#4b5563;margin-bottom:16px;line-height:1.4">'+o.body+'</div>'
-      +'<button id="cp-no" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.no||'Not yet')+'</button>'
-      +'<button id="cp-yes" style="width:100%;margin-top:10px;background:#fff;color:'+(o.danger?'#b91c1c':'#1d4ed8')+';border:1px solid #d1d5db;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.yes)+'</button></div>';
+    ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:8px">'+esc(o.title)+'</div><div style="font-size:14px;color:#3B4768;margin-bottom:16px;line-height:1.4">'+o.body+'</div>'
+      +'<button id="cp-no" style="width:100%;background:#2F855A;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.no||'Not yet')+'</button>'
+      +'<button id="cp-yes" style="width:100%;margin-top:10px;background:#fff;color:'+(o.danger?'#C0192A':'#4259A8')+';border:1px solid #D3DAEA;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.yes)+'</button></div>';
     const k=e=>{if(e.key==='Escape')close()};const close=()=>{document.removeEventListener('keydown',k);ov.remove()};
     document.addEventListener('keydown',k);ov.addEventListener('click',e=>{if(e.target===ov)close()});document.body.appendChild(ov);
     ov.querySelector('#cp-no').onclick=close;ov.querySelector('#cp-yes').onclick=function(){this.disabled=true;close();if(o.onYes)o.onYes()};
@@ -27,11 +27,11 @@
     if(document.getElementById('cp-amt'))return;
     const ov=document.createElement('div');ov.id='cp-amt';
     ov.style.cssText='position:fixed;inset:0;z-index:9650;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
-    ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:4px">'+esc(o.title)+'</div><div style="font-size:13px;color:#6b7280;margin-bottom:12px">'+esc(o.sub||'')+'</div>'
-      +'<label style="font-size:13px;font-weight:600">Amount received from the patient for the medicine (₹)</label><input id="cp-amt-in" type="number" inputmode="numeric" min="1" step="1" style="width:100%;box-sizing:border-box;font-size:20px;padding:12px;margin:6px 0 4px;border:2px solid #d1d5db;border-radius:10px" value="'+esc(o.def||'')+'">'
-      +'<div style="font-size:12px;color:#6b7280;margin-bottom:12px">Do not include the courier\'s own charge — the patient pays that directly.</div>'
-      +'<button id="cp-amt-save" disabled style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700;opacity:.5">'+esc(o.confirm||'Save')+'</button>'
-      +'<button id="cp-amt-cancel" style="width:100%;margin-top:10px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:12px;padding:11px;font-size:14px;font-weight:600">Cancel</button></div>';
+    ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:4px">'+esc(o.title)+'</div><div style="font-size:13px;color:#5F6B88;margin-bottom:12px">'+esc(o.sub||'')+'</div>'
+      +'<label style="font-size:13px;font-weight:600">Amount received from the patient for the medicine (₹)</label><input id="cp-amt-in" type="number" inputmode="numeric" min="1" step="1" style="width:100%;box-sizing:border-box;font-size:20px;padding:12px;margin:6px 0 4px;border:2px solid #D3DAEA;border-radius:10px" value="'+esc(o.def||'')+'">'
+      +'<div style="font-size:12px;color:#5F6B88;margin-bottom:12px">Do not include the courier\'s own charge — the patient pays that directly.</div>'
+      +'<button id="cp-amt-save" disabled style="width:100%;background:#2F855A;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700;opacity:.5">'+esc(o.confirm||'Save')+'</button>'
+      +'<button id="cp-amt-cancel" style="width:100%;margin-top:10px;background:#fff;color:#3B4768;border:1px solid #D3DAEA;border-radius:12px;padding:11px;font-size:14px;font-weight:600">Cancel</button></div>';
     const inp=()=>ov.querySelector('#cp-amt-in'),sv=()=>ov.querySelector('#cp-amt-save');
     const val=()=>parseInt(String(inp().value).replace(/[^\d]/g,''))||0;
     const sync=()=>{const ok=val()>0;sv().disabled=!ok;sv().style.opacity=ok?'1':'.5'};

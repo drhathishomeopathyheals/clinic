@@ -27,7 +27,7 @@
   // ---------------- states ----------------
   const stateOf=m=>m.qty<0?'negative':m.qty<m.min?'below':m.qty===m.min?'at':m.qty===m.min+1?'approaching':'ok';
   const RANK={at:1,below:2,negative:3,setup:4};
-  const COLOR={ok:'#16a34a',approaching:'#d97706',at:'#ea580c',below:'#dc2626',negative:'#dc2626',setup:'#7c3aed'};
+  const COLOR={ok:'#2F855A',approaching:'#9A6212',at:'#9A6212',below:'#C0192A',negative:'#C0192A',setup:'#4259A8'};
   const LABEL={ok:'OK',approaching:'OK',at:'Low',below:'Low',negative:'Out — stock negative',setup:'Needs counting'};
   window.stockStateOf=stateOf;
   const levelOf=m=>{if(m.retired)return '';if(m.setup)return 'setup';const s=stateOf(m);return(s==='negative'||s==='below'||s==='at')?s:''};
@@ -45,7 +45,7 @@
     return Object.values(g).sort((a,b)=>parseTs(a.ts)-parseTs(b.ts));
   };
   window.stockBadgeCount=function(){try{const it=stockReminders().items,ns=it.filter(x=>x.level==='setup').length;return courierPendingGroups().length+it.length-(ns>=2?ns-1:0)}catch(e){return 0}};
-  window.stockHomeSub=function(){try{const n=S.stock.filter(m=>levelOf(m)).length;return n?`<span style="color:#dc2626;font-weight:700">${n} need attention</span>`:'Medicines &amp; stock'}catch(e){return 'Medicines &amp; stock'}};
+  window.stockHomeSub=function(){try{const n=S.stock.filter(m=>levelOf(m)).length;return n?`<span style="color:#C0192A;font-weight:700">${n} need attention</span>`:'Medicines &amp; stock'}catch(e){return 'Medicines &amp; stock'}};
   // the medicines this person was given last time (structured), else the free text of an older visit
   window.lastMedsFor=function(p){
     if(!p)return null;const mob=String(p.mobile||'').replace(/\D/g,''),nk=pNameKey(p);
@@ -88,14 +88,14 @@
     const ov=document.createElement('div');ov.id='stk-ask';ov.style.cssText='position:fixed;inset:0;z-index:9800;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
     const pos=!!o.positive;
     ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:8px">'+esc(o.title)+'</div>'
-      +'<div style="font-size:14px;color:#4b5563;margin-bottom:16px;line-height:1.45">'+o.body+'</div>'
-      +(pos?'<button id="stk-yes" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.yes||'Yes')+'</button><button id="stk-no" style="width:100%;margin-top:10px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.keep||'Cancel')+'</button>'
-        :'<button id="stk-no" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.keep||'Keep it')+'</button><button id="stk-yes" style="width:100%;margin-top:10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.yes||'Yes')+'</button>')+'</div>';
+      +'<div style="font-size:14px;color:#3B4768;margin-bottom:16px;line-height:1.45">'+o.body+'</div>'
+      +(pos?'<button id="stk-yes" style="width:100%;background:var(--red);color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.yes||'Yes')+'</button><button id="stk-no" style="width:100%;margin-top:10px;background:#fff;color:#3B4768;border:1px solid #D3DAEA;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.keep||'Cancel')+'</button>'
+        :'<button id="stk-no" style="width:100%;background:var(--red);color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.keep||'Keep it')+'</button><button id="stk-yes" style="width:100%;margin-top:10px;background:#fff;color:#C0192A;border:1px solid #F5C2C7;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.yes||'Yes')+'</button>')+'</div>';
     document.body.appendChild(ov);const close=()=>ov.remove();
     ov.querySelector('#stk-no').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
     ov.querySelector('#stk-yes').onclick=function(){
       const data=o.collect?o.collect(ov):undefined;
-      if(o.validate){const msg=o.validate(data);if(msg){let e=ov.querySelector('#stk-err');if(!e){e=document.createElement('div');e.id='stk-err';e.style.cssText='color:#b91c1c;font-size:13px;margin:-8px 0 12px';ov.querySelector('#stk-yes').before(e)}e.textContent=msg;return}}
+      if(o.validate){const msg=o.validate(data);if(msg){let e=ov.querySelector('#stk-err');if(!e){e=document.createElement('div');e.id='stk-err';e.style.cssText='color:#C0192A;font-size:13px;margin:-8px 0 12px';ov.querySelector('#stk-yes').before(e)}e.textContent=msg;return}}
       this.disabled=true;close();if(o.onYes)o.onYes(data)};
   };
   // ================= STOCK MANAGEMENT SCREEN =================
@@ -124,7 +124,7 @@
     const cnt={all:act.length,approaching:0,at:0,below:0,setup:0,retired:S.stock.length-act.length};
     act.forEach(m=>{const s=stateOf(m);if(s==='approaching')cnt.approaching++;else if(s==='at')cnt.at++;else if(s==='below'||s==='negative')cnt.below++;if(m.setup)cnt.setup++});
     const chip=(k,t,n,col)=>`<button class="to${S.stockF===k?' on':''}" style="${col&&n?'color:'+col+';font-weight:700;':''}white-space:nowrap" onclick="stockFilter('${k}')">${t} ${n}</button>`;
-    if(chips)chips.innerHTML=chip('all','All',cnt.all)+chip('approaching','Approaching',cnt.approaching,COLOR.approaching)+chip('at','At minimum',cnt.at,COLOR.at)+chip('below','Below minimum',cnt.below,COLOR.below)+(cnt.setup?chip('setup','Needs setup',cnt.setup,COLOR.setup):'')+(cnt.retired?chip('retired','Retired',cnt.retired,'#6b7280'):'');
+    if(chips)chips.innerHTML=chip('all','All',cnt.all)+chip('approaching','Approaching',cnt.approaching,COLOR.approaching)+chip('at','At minimum',cnt.at,COLOR.at)+chip('below','Below minimum',cnt.below,COLOR.below)+(cnt.setup?chip('setup','Needs setup',cnt.setup,COLOR.setup):'')+(cnt.retired?chip('retired','Retired',cnt.retired,'#5F6B88'):'');
     if(sub)sub.textContent=`${cnt.all} medicines`+(cnt.below+cnt.at?` · ${cnt.below+cnt.at} need attention`:'');
     const toks=norm(S.stockQ).split(' ').filter(Boolean);
     let rows=(S.stockF==='retired'?S.stock.filter(m=>m.retired):act).filter(m=>{const s=stateOf(m);
@@ -133,7 +133,7 @@
       return stockMatch(m,S.stockQ)});
     const rk=m=>{const s=stateOf(m);return m.setup?0:s==='negative'?1:s==='below'?2:s==='at'?3:s==='approaching'?4:5};
     rows.sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name));
-    list.innerHTML=rows.length?rows.map(m=>{const s=m.setup?'setup':stateOf(m),c=m.retired?'#9ca3af':COLOR[s];
+    list.innerHTML=rows.length?rows.map(m=>{const s=m.setup?'setup':stateOf(m),c=m.retired?'#5F6B88':COLOR[s];
       return `<div class="tc" onclick="openStockDetail(${m.serial})" style="margin-bottom:8px;cursor:pointer;border-left:4px solid ${c}"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(m.name)}</div>
         <div class="tc-det">${esc(m.type)} · minimum ${m.min}${m.alias?' · '+esc(m.alias):''}${m.ordered?` · <b>ordered ${esc(fmtDateSh(m.ordered))}</b>`:''}</div></div>
         <div style="text-align:right;flex-shrink:0"><div style="font-size:24px;font-weight:800;color:${c};line-height:1">${m.qty}</div><div style="font-size:11px;color:${c};margin-top:3px">${m.retired?'Retired':LABEL[s]}</div></div></div></div>`}).join('')
@@ -154,7 +154,7 @@
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;background:var(--greyl);border-radius:var(--r);padding:12px">
         <div style="font-size:34px;font-weight:800;color:${c};line-height:1" id="sd-qty">${m.qty}</div>
         <div style="flex:1"><div style="font-weight:700;color:${c}" id="sd-state">${(window.stockWordFor?stockWordFor(m,s):LABEL[s])}</div><div style="font-size:13px;color:var(--texts)">minimum ${m.min}${m.ordered?` · ordered ${esc(fmtDateSh(m.ordered))}`:''}</div></div></div>
-      ${m.setup?`<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:var(--r);padding:12px;margin-bottom:12px"><div style="font-weight:700;margin-bottom:6px">New medicine — set it up</div>
+      ${m.setup?`<div style="background:#EEF1FA;border:1px solid #D5DCF1;border-radius:var(--r);padding:12px;margin-bottom:12px"><div style="font-weight:700;margin-bottom:6px">New medicine — set it up</div>
         <div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1"><label class="fl">Real stock count</label><input class="fi" id="sd-su-qty" type="number" inputmode="numeric" min="0" value="${Math.max(0,m.qty)}"></div>
         <div style="flex:1"><label class="fl">Minimum order level</label><input class="fi" id="sd-su-min" type="number" inputmode="numeric" min="0" value="${m.min}"></div></div>
         <button class="btn bgrs bfl" onclick="stockFinishSetup(${m.serial})">Finish setup</button></div>`:''}
@@ -169,12 +169,12 @@
         <label class="fl">Minimum order level</label><input class="fi" id="sd-min" type="number" inputmode="numeric" min="0" value="${m.min}" style="margin-bottom:8px">
         <button class="btn bo bfl" onclick="stockSaveDetails(${m.serial})">Save details</button></div>
       <div style="display:flex;gap:8px;margin-bottom:12px">${m.ordered?`<button class="btn bo bfl" onclick="stockOrdered(${m.serial},'')">Clear "ordered"</button>`:`<button class="btn bo bfl" onclick="stockOrdered(${m.serial},'1')">📦 Mark as ordered</button>`}</div>
-      <button class="btn bsl bfl" style="color:#b91c1c;margin-bottom:12px" onclick="stockRetire(${m.serial},${m.retired?0:1})">${m.retired?'↩ Restore this medicine':'Retire this medicine (no longer stocked)'}</button>
+      <button class="btn bsl bfl" style="color:#C0192A;margin-bottom:12px" onclick="stockRetire(${m.serial},${m.retired?0:1})">${m.retired?'↩ Restore this medicine':'Retire this medicine (no longer stocked)'}</button>
       <div class="sl" style="margin-bottom:6px">Recent changes</div><div id="sd-hist" style="font-size:13px;color:var(--texts)">Loading…</div>
       <button class="btn bo bfl" style="margin-top:12px" onclick="closeM('stock-mov')">Close</button>`;
     document.getElementById('stock-mov').classList.add('on');
     const h=await stockHistory(m.serial),he=document.getElementById('sd-hist');
-    if(he)he.innerHTML=h.length?h.map(r=>{const ch=Number(r[3]);return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span>${esc(String(r[0]).slice(0,17))} · ${esc(r[5])}${r[7]?' · '+esc(r[7]):''}</span><b style="color:${ch<0?'#dc2626':ch>0?'#16a34a':'inherit'}">${ch>0?'+':''}${ch} → ${r[4]}</b></div>`}).join(''):'No changes recorded yet.';
+    if(he)he.innerHTML=h.length?h.map(r=>{const ch=Number(r[3]);return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span>${esc(String(r[0]).slice(0,17))} · ${esc(r[5])}${r[7]?' · '+esc(r[7]):''}</span><b style="color:${ch<0?'#C0192A':ch>0?'#2F855A':'inherit'}">${ch>0?'+':''}${ch} → ${r[4]}</b></div>`}).join(''):'No changes recorded yet.';
   };
   async function stockDo(serial,params,okMsg){
     const d=await stockAct('stock',Object.assign({serial},params),'Stock change');
@@ -278,10 +278,10 @@
     const g=courierPendingGroups();if(!g.length)return '';
     let h=`<div class="sl" style="margin-top:14px">📦 Courier pending (${g.length})</div>`;
     g.forEach(c=>{const nm=esc((c.first+' '+c.last).trim());
-      h+=`<div class="tc" id="cp-${esc(c.visitId)}" style="margin-bottom:10px;border-left:4px solid #1d4ed8"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${nm}</div>
+      h+=`<div class="tc" id="cp-${esc(c.visitId)}" style="margin-bottom:10px;border-left:4px solid #4259A8"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${nm}</div>
         <div class="tc-det">${c.mobile?`<a href="tel:${esc(c.mobile)}" style="color:inherit">📞 ${esc(c.mobile)}</a> · `:''}given ${esc(String(c.ts).slice(0,11))}</div></div><span class="badge b-blue">COURIER</span></div>
         <div style="margin:8px 0;font-size:13px"><b>Medicines to courier:</b><br>${c.lines.map(l=>`• ${esc(l.name)} <span style="color:var(--texts)">(${esc(l.type)})</span> × <b>${l.qty}</b>`).join('<br>')}</div>
-        <div style="margin:8px 0;font-size:13px"><b>Address:</b> ${c.addr?esc(c.addr):'<span style="color:#b91c1c">no address recorded</span>'}</div>
+        <div style="margin:8px 0;font-size:13px"><b>Address:</b> ${c.addr?esc(c.addr):'<span style="color:#C0192A">no address recorded</span>'}</div>
         <div style="display:flex;gap:8px"><button class="btn bgrs" style="flex:1" onclick="cpDone('${jq(c.visitId)}')">📦 Courier completed</button><button class="btn bo" onclick="cpDismiss('${jq(c.visitId)}')">Dismiss</button></div></div>`});
     return h;
   };
