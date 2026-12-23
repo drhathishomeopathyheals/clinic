@@ -9,6 +9,8 @@
   S.stock=S.stock||[];S.disp=S.disp||[];S.stockReady=false;S.stockF='all';S.stockQ='';
   window.__stockNorm=norm;
   // ---------------- load (called by loadAll with the raw rows of the two tabs) ----------------
+  const ordDate=v=>{const s=(typeof v==='string'?v.split('|')[0]:v);return(typeof normDate==='function'?normDate(s):_T(s))||''};
+  const ordQty=v=>typeof v==='string'&&v.indexOf('|')>=0?(Number(v.split('|')[1])||0):0;       // the OrderedOn cell is "date" or "date|quantity"
   window.stockLoad=function(sv,dv,failed){
     if(failed)return;                                             // could not read: what is on screen stays
     const rows=Array.isArray(sv)?sv:[];
@@ -16,7 +18,7 @@
     S.stock=[];
     rows.forEach((r,i)=>{if(i===0||(r[0]===''&&r[1]===''))return;
       S.stock.push({row:i+1,serial:num(r[0]),name:_T(r[1]),qty:num(r[2]),type:_T(r[3])||'Unspecified',min:num(r[4]),setup:_T(r[5])==='Yes',
-        ordered:(typeof normDate==='function'?normDate(r[6]):_T(r[6]))||'',dismissed:_T(r[7]),retired:_T(r[9])==='Yes',alias:_T(r[10])})});
+        ordered:ordDate(r[6]),orderedQty:ordQty(r[6]),dismissed:_T(r[7]),retired:_T(r[9])==='Yes',alias:_T(r[10])})});
     S.disp=[];
     (Array.isArray(dv)?dv:[]).forEach((r,i)=>{if(i===0||!r[0])return;
       S.disp.push({visitId:_T(r[0]),ts:_T(r[1]),first:_T(r[2]),last:_T(r[3]),mobile:String(r[4]==null?'':r[4]).replace(/\D/g,''),serial:num(r[5]),name:_T(r[6]),type:_T(r[7]),
@@ -77,20 +79,24 @@
     (bals||[]).forEach(b=>{let m=S.stock.find(x=>x.serial===b.serial);
       if(!m){m={row:0,serial:b.serial,name:b.name,qty:0,type:b.type||'Other',min:0,setup:false,ordered:'',dismissed:''};S.stock.push(m)}
       if(b.qty!==undefined)m.qty=b.qty;if(b.min!==undefined)m.min=b.min;if(b.setup!==undefined)m.setup=!!b.setup;if(b.type)m.type=b.type;if(b.name)m.name=b.name;
-      if(b.ordered!==undefined)m.ordered=b.ordered;if(b.dismissed!==undefined)m.dismissed=b.dismissed;if(b.retired!==undefined)m.retired=!!b.retired;if(b.alias!==undefined)m.alias=b.alias;
+      if(b.ordered!==undefined){m.ordered=ordDate(b.ordered);m.orderedQty=ordQty(b.ordered)}if(b.dismissed!==undefined)m.dismissed=b.dismissed;if(b.retired!==undefined)m.retired=!!b.retired;if(b.alias!==undefined)m.alias=b.alias;
       if(m.qty>m.min&&b.dismissed===undefined&&b.after===undefined&&m.dismissed&&(RANK[m.dismissed]||0)>0&&stateOf(m)==='ok')m.dismissed='';});
   };
   // ---------------- a plain confirmation question (used for "Dismiss") ----------------
   window.stockConfirm=function(o){
     if(document.getElementById('stk-ask'))return;
     const ov=document.createElement('div');ov.id='stk-ask';ov.style.cssText='position:fixed;inset:0;z-index:9800;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,sans-serif';
+    const pos=!!o.positive;
     ov.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:100%;max-width:380px;padding:20px"><div style="font-size:18px;font-weight:700;margin-bottom:8px">'+esc(o.title)+'</div>'
       +'<div style="font-size:14px;color:#4b5563;margin-bottom:16px;line-height:1.45">'+o.body+'</div>'
-      +'<button id="stk-no" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.keep||'Keep it')+'</button>'
-      +'<button id="stk-yes" style="width:100%;margin-top:10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.yes||'Yes')+'</button></div>';
+      +(pos?'<button id="stk-yes" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.yes||'Yes')+'</button><button id="stk-no" style="width:100%;margin-top:10px;background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.keep||'Cancel')+'</button>'
+        :'<button id="stk-no" style="width:100%;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700">'+esc(o.keep||'Keep it')+'</button><button id="stk-yes" style="width:100%;margin-top:10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:12px;padding:11px;font-size:14px;font-weight:600">'+esc(o.yes||'Yes')+'</button>')+'</div>';
     document.body.appendChild(ov);const close=()=>ov.remove();
     ov.querySelector('#stk-no').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
-    ov.querySelector('#stk-yes').onclick=function(){this.disabled=true;close();if(o.onYes)o.onYes()};
+    ov.querySelector('#stk-yes').onclick=function(){
+      const data=o.collect?o.collect(ov):undefined;
+      if(o.validate){const msg=o.validate(data);if(msg){let e=ov.querySelector('#stk-err');if(!e){e=document.createElement('div');e.id='stk-err';e.style.cssText='color:#b91c1c;font-size:13px;margin:-8px 0 12px';ov.querySelector('#stk-yes').before(e)}e.textContent=msg;return}}
+      this.disabled=true;close();if(o.onYes)o.onYes(data)};
   };
   // ================= STOCK MANAGEMENT SCREEN =================
   window.showStock=function(focus){
@@ -138,6 +144,7 @@
       for(let i=v.length-1;i>=1&&out.length<12;i--){const r=v[i];if(Number(r[1])===serial)out.push(r)}
       return out}catch(e){return[]}
   }
+  window.stockHistory=stockHistory;
   window.openStockDetail=async function(serial){
     const m=S.stock.find(x=>x.serial===Number(serial));if(!m)return;
     const s=m.setup?'setup':stateOf(m),c=COLOR[s];

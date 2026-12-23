@@ -40,8 +40,8 @@
     const health=(cnt.setup||nTypeless)&&S.stockF!=='retired'?`<div id="stock-health-nudge" onclick="openStockHealth()" role="button" aria-label="Stock health" tabindex="0" style="grid-column:1/-1;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:10px 12px;margin-bottom:10px;cursor:pointer;font-size:13px"><b>🩺</b> ${[nTypeless?nTypeless+' without a type':'',cnt.setup?cnt.setup+' to count':''].filter(Boolean).join(' · ')} <span style="color:var(--blue);font-weight:700">→ Fix</span></div>`:'';
     const w=m=>S.stockF==='retired'?WORD.retired:WORD[lvl(m)];
     const rowHtml=m=>{const x=w(m);return view==='cards'
-      ?`<div class="tc" role="button" tabindex="0" onclick="openStockDetail(${m.serial})" style="border-left:4px solid ${x.c};cursor:pointer"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(m.name)}</div><div class="tc-det">${esc(m.type)} · minimum ${m.min}${m.alias?' · '+esc(m.alias):''}${m.ordered?` · <b>ordered ${esc(fmtDateSh(m.ordered))}</b>`:''}</div></div><div style="text-align:right;flex-shrink:0"><div style="font-size:24px;font-weight:800;color:${x.c};line-height:1">${m.qty}</div><div style="font-size:11px;color:${x.c}">${x.t}</div></div></div></div>`
-      :`<div class="stk-row" role="button" tabindex="0" onclick="openStockDetail(${m.serial})" style="border-left:4px solid ${x.c}"><div style="flex:1;min-width:0"><div class="stk-name">${esc(m.name)}</div><div class="stk-sub">${esc(m.type)} · min ${m.min}${m.ordered?' · 📦 ordered':''}</div></div><div class="stk-qty"><div class="stk-n" style="color:${x.c}">${m.qty}</div><div class="stk-st" style="color:${x.c}">${x.t}</div></div></div>`};
+      ?`<div class="tc" role="button" tabindex="0" onclick="openStockDetail(${m.serial})" style="border-left:4px solid ${x.c};cursor:pointer"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${esc(m.name)}</div><div class="tc-det">${esc(m.type)} · minimum ${m.min}${m.alias?' · '+esc(m.alias):''}${m.ordered?` · <b>ordered${m.orderedQty?' '+m.orderedQty:''} ${esc(fmtDateSh(m.ordered))}</b>`:''}</div></div><div style="text-align:right;flex-shrink:0"><div style="font-size:24px;font-weight:800;color:${x.c};line-height:1">${m.qty}</div><div style="font-size:11px;color:${x.c}">${x.t}</div></div></div></div>`
+      :`<div class="stk-row" role="button" tabindex="0" onclick="openStockDetail(${m.serial})" style="border-left:4px solid ${x.c}"><div style="flex:1;min-width:0"><div class="stk-name">${esc(m.name)}</div><div class="stk-sub">${esc(m.type)} · min ${m.min}${m.ordered?' · 📦 ordered'+(m.orderedQty?' '+m.orderedQty:''):''}</div></div><div class="stk-qty"><div class="stk-n" style="color:${x.c}">${m.qty}</div><div class="stk-st" style="color:${x.c}">${x.t}</div></div></div>`};
     list.innerHTML=health+(rows.length?rows.map(rowHtml).join(''):`<div class="empty" style="padding:24px;text-align:center;color:var(--texts);grid-column:1/-1">${S.stockQ?'No medicines match "'+esc(S.stockQ)+'".':'Nothing here.'}</div>`);
   };
   // ---- Stock health: count, give every medicine a type, set sensible minimums ----
@@ -67,7 +67,7 @@
     if(days<10||!log.length){el.innerHTML=`<div style="font-weight:700">3. Minimums that fit real use</div><div style="font-size:13px;color:var(--texts);margin-top:4px">There are only ${Math.round(days)} days of stock history so far. Come back after about two weeks of use, and this will suggest a minimum for each medicine.</div>`;return}
     const used={};log.forEach(e=>{if(e.chg<0&&e.t>=since&&/dispense|used/i.test(e.reason))used[e.serial]=(used[e.serial]||0)-e.chg});
     const sug=act.map(m=>{const u=used[m.serial]||0,need=Math.max(1,Math.ceil(u*14/win));return{m,u,need}}).filter(x=>x.u>0&&x.need!==x.m.min).sort((a,b)=>b.u-a.u).slice(0,40);
-    el.innerHTML=`<div style="font-weight:700">3. Minimums that fit real use</div>`+(sug.length?`<div style="font-size:13px;color:var(--texts);margin:4px 0 8px">Based on the last ${Math.round(win)} days: a minimum of about two weeks of use. Untick any you do not want, or change the number.</div><div style="max-height:40vh;overflow-y:auto;border-top:1px solid var(--border)">${sug.map(x=>`<label style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><input type="checkbox" checked data-shmc="${x.m.serial}" style="width:20px;height:20px"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(x.m.name)}</div><div style="font-size:12px;color:var(--texts)">${x.u} used · now min ${x.m.min}</div></div><input type="number" min="0" step="1" inputmode="numeric" data-shmn="${x.m.serial}" value="${x.need}" style="width:60px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></label>`).join('')}</div><div id="sh-min-err" class="alert al-r" style="display:none;margin-top:8px"></div><button class="btn bgrs bfl" style="margin-top:10px" id="sh-min-save" onclick="shSaveMins()">Apply the ticked minimums</button>`:'<div style="font-size:13px;color:var(--texts);margin-top:4px">✓ Your minimums already match real use.</div>');
+    el.innerHTML=`<div style="font-weight:700">3. Minimums that fit real use</div>`+(sug.length?`<div style="font-size:13px;color:var(--texts);margin:4px 0 8px">Based on the last ${Math.round(win)} days: a minimum of about two weeks of use. Tick the ones you want to apply (nothing is ticked for you), and change a number if needed.</div><div style="display:flex;gap:14px;margin-bottom:6px;font-size:13px"><a href="#" onclick="document.querySelectorAll('[data-shmc]').forEach(c=>c.checked=true);return false" style="color:var(--blue);font-weight:700">Tick all</a><a href="#" onclick="document.querySelectorAll('[data-shmc]').forEach(c=>c.checked=false);return false" style="color:var(--blue);font-weight:700">Clear all</a></div><div style="max-height:40vh;overflow-y:auto;border-top:1px solid var(--border)">${sug.map(x=>`<label style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><input type="checkbox" data-shmc="${x.m.serial}" style="width:20px;height:20px"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(x.m.name)}</div><div style="font-size:12px;color:var(--texts)">${x.u} used · now min ${x.m.min}</div></div><input type="number" min="0" step="1" inputmode="numeric" data-shmn="${x.m.serial}" value="${x.need}" style="width:60px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></label>`).join('')}</div><div id="sh-min-err" class="alert al-r" style="display:none;margin-top:8px"></div><button class="btn bgrs bfl" style="margin-top:10px" id="sh-min-save" onclick="shSaveMins()">Apply the ticked minimums</button>`:'<div style="font-size:13px;color:var(--texts);margin-top:4px">✓ Your minimums already match real use.</div>');
   };
   window.shSetAll=function(){const v=document.getElementById('sh-all').value;if(!v)return;document.querySelectorAll('[data-shty]').forEach(s=>s.value=v)};
   window.shSaveTypes=async function(){
@@ -85,27 +85,56 @@
     for(const r of rows){const d=await stockAct('stock',{op:'edit',serial:r.serial,min:Number(r.v)},'Set minimum');if(d&&d.success){stockApply([d.balance]);ok++}else bad++}
     toast(bad?`✅ ${ok} saved · ⚠️ ${bad} could not be saved`:`✅ ${ok} minimum${ok!==1?'s':''} updated`);try{renderStock();renderBriefing();updateBadges()}catch(e){}openStockHealth();
   };
-  // ---- share the reorder list (WhatsApp / copy) ----
-  window.openShareReorder=function(){
-    const r=stockReminders(),list=r.items.filter(x=>x.level==='at'||x.level==='below'||x.level==='negative').map(x=>x.m).sort((a,b)=>(a.qty-a.min)-(b.qty-b.min)||a.name.localeCompare(b.name));
-    document.getElementById('stock-mov').classList.add('on');
-    if(!list.length){box().innerHTML='<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:8px">Reorder list</h2><div style="font-size:14px;color:var(--texts);margin-bottom:12px">Nothing needs reordering right now.</div><button class="btn bo bfl" onclick="closeM(\'stock-mov\')">Close</button>';return}
-    box().innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Reorder list (${list.length})</h2><div style="font-size:13px;color:var(--texts);margin-bottom:10px">Untick what you do not want to order, and change a quantity if needed. The suggested quantity brings the stock back to twice its minimum.</div>
-      <div style="max-height:48vh;overflow-y:auto;border-top:1px solid var(--border)">${list.map(m=>`<label style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><input type="checkbox" checked data-soc="${m.serial}" style="width:20px;height:20px"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(m.name)}</div><div style="font-size:12px;color:var(--texts)">${esc(m.type)} · ${m.qty} left (min ${m.min})</div></div><input type="number" min="1" step="1" inputmode="numeric" data-soq="${m.serial}" value="${suggestQty(m)}" style="width:60px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></label>`).join('')}</div>
-      <label style="display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px"><input type="checkbox" id="so-mark" checked style="width:20px;height:20px"> Also mark these as ordered</label>
-      <div id="so-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
-      <button class="btn bgrs bfl" onclick="shareReorder('wa')">📲 Share on WhatsApp</button><button class="btn bo bfl" style="margin-top:8px" onclick="shareReorder('copy')">📋 Copy the text</button><button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Close</button>`;
+  // ---- share the reorder list (WhatsApp / copy). SHARING NEVER CHANGES ANYTHING. Marking as ordered is its own, separate, confirmed step with an Undo. ----
+  window.snackUndo=function(msg,fn){
+    let el=document.getElementById('snack-undo');if(el)el.remove();
+    el=document.createElement('div');el.id='snack-undo';el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#1f2937;color:#fff;padding:12px 14px;border-radius:12px;z-index:9999;display:flex;gap:14px;align-items:center;font-size:14px;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.3)';
+    el.innerHTML='<span></span><button style="background:none;border:none;color:#fbbf24;font-weight:800;font-size:14px;cursor:pointer;padding:6px">UNDO</button>';el.firstChild.textContent=msg;
+    el.lastChild.onclick=async()=>{el.remove();await fn()};document.body.appendChild(el);setTimeout(()=>{if(el.parentNode)el.remove()},10000);
   };
+  window.openShareReorder=function(){
+    const act=S.stock.filter(m=>!m.retired);
+    const sugg=m=>!m.setup&&m.qty<=m.min+1;                                   // approaching, low, out or negative
+    const top=act.filter(sugg).sort((a,b)=>(a.qty-a.min)-(b.qty-b.min)||a.name.localeCompare(b.name));
+    const rest=act.filter(m=>!sugg(m)).sort((a,b)=>a.name.localeCompare(b.name));
+    S._so={q:''};
+    const orderedN=S.stock.filter(m=>m.ordered&&!m.retired).length;
+    document.getElementById('stock-mov').classList.add('on');
+    const clearBar=orderedN?`<div id="so-clear" style="display:flex;align-items:center;gap:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px"><div style="flex:1">📦 <b>${orderedN}</b> medicine${orderedN!==1?'s are':' is'} marked as ordered.</div><button class="btn bo bsm" style="min-height:40px" onclick="clearOrderedAll()">Clear them</button></div>`:'';
+    const row=(m,chk)=>`<label data-sorow="${m.serial}" data-sotxt="${esc((m.name+' '+m.type+' '+(m.alias||'')).toLowerCase())}" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><input type="checkbox" ${chk?'checked ':''}data-soc="${m.serial}" style="width:20px;height:20px" onchange="soCount()"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(m.name)}</div><div style="font-size:12px;color:var(--texts)">${esc(m.type)} · <span style="color:${(WORD[lvl(m)]||WORD.ok).c};font-weight:600">${m.qty<=m.min+1&&m.qty>m.min?'Approaching':stockWordFor(m,m.qty<0?'negative':m.qty<=m.min?'low':'ok')}</span> · ${m.qty} left (min ${m.min})${m.ordered?' · 📦 ordered'+(m.orderedQty?' '+m.orderedQty:''):''}</div></div><input type="number" min="1" step="1" inputmode="numeric" data-soq="${m.serial}" value="${suggestQty(m)}" style="width:60px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></label>`;
+    box().innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Reorder Medicines</h2>${clearBar}<div style="font-size:13px;color:var(--texts);margin-bottom:8px">Tick what to order and set the quantity. Medicines running low or out are at the top and ticked; every other medicine is below, unticked, so you can add any of them. <b>Sharing only prepares a message. Your stock does not change.</b></div>
+      <input class="fi" id="so-search" type="search" placeholder="Search a medicine to add…" oninput="soFilter(this.value)" style="margin-bottom:8px">
+      <div id="so-sum" style="font-size:13px;font-weight:700;margin-bottom:6px"></div>
+      <div id="so-list" style="max-height:46vh;overflow-y:auto;border-top:1px solid var(--border)">${top.length?`<div class="sl" data-sosec="top" style="margin:10px 0 2px">Running low or out (${top.length})</div>`+top.map(m=>row(m,true)).join(''):''}<div class="sl" data-sosec="rest" style="margin:14px 0 2px">All other medicines (${rest.length})</div>${rest.map(m=>row(m,false)).join('')}</div>
+      <div id="so-err" class="alert al-r" style="display:none;margin:10px 0 0"></div>
+      <button class="btn bgrs bfl" style="margin-top:12px" onclick="shareReorder('wa')">📲 Share on WhatsApp</button><button class="btn bo bfl" style="margin-top:8px" onclick="shareReorder('copy')">📋 Copy the text</button><button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Close</button>`;
+    soCount();
+  };
+  window.soCount=function(){const n=[...document.querySelectorAll('[data-soc]')].filter(c=>c.checked).length;const e=document.getElementById('so-sum');if(e)e.textContent=n+' selected to order'};
+  window.soFilter=function(v){const q=String(v||'').toLowerCase().trim().split(/\s+/).filter(Boolean);document.querySelectorAll('[data-sorow]').forEach(r=>{const t=r.dataset.sotxt;r.style.display=q.every(x=>t.includes(x))?'flex':'none'})};
   window.reorderText=function(items){return 'Medicine order — Dr Zalak Clinic, '+todayLong()+'\n'+items.map((x,i)=>(i+1)+'. '+x.name+' — '+x.qty).join('\n')};
+  const tickedItems=()=>[...document.querySelectorAll('[data-soc]')].filter(c=>c.checked).map(c=>{const s=Number(c.dataset.soc),m=S.stock.find(x=>x.serial===s);return{m,name:m?m.name:'',qty:Number((document.querySelector('[data-soq="'+s+'"]')||{}).value)}});
   window.shareReorder=async function(mode){
-    const items=[...document.querySelectorAll('[data-soc]')].filter(c=>c.checked).map(c=>{const s=Number(c.dataset.soc),m=S.stock.find(x=>x.serial===s);return{m,name:m?m.name:'',qty:Number((document.querySelector('[data-soq="'+s+'"]')||{}).value)}});
-    const err=document.getElementById('so-err');err.style.display='none';
+    const items=tickedItems(),err=document.getElementById('so-err');err.style.display='none';
     if(!items.length){err.textContent='Tick at least one medicine.';err.style.display='block';return}
     if(items.some(x=>!Number.isInteger(x.qty)||x.qty<1)){err.textContent='Quantities must be whole numbers of 1 or more.';err.style.display='block';return}
     const text=reorderText(items);
     if(mode==='wa')window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
-    else{try{await navigator.clipboard.writeText(text);toast('📋 Copied: paste it anywhere')}catch(e){toast('⚠️ Could not copy — use Share on WhatsApp',4000)}}
-    if(document.getElementById('so-mark').checked){for(const x of items){if(!x.m)continue;const d=await stockAct('stock',{op:'ordered',serial:x.m.serial,value:'1'},'Mark as ordered');if(d&&d.success)stockApply([d.balance])}toast('📦 '+items.length+' marked as ordered');try{renderStock();renderBriefing();updateBadges()}catch(e){}closeM('stock-mov')}
+    else{try{await navigator.clipboard.writeText(text);toast('📋 Copied')}catch(e){toast('⚠️ Could not copy — use Share on WhatsApp',4000)}}
+    askMarkOrdered(items.filter(x=>x.m).map(x=>({m:x.m,qty:x.qty})));
+  };
+  // after sharing: ONE plain question. Yes marks them; No leaves everything as it was.
+  window.askMarkOrdered=function(items){
+    if(!items.length)return;
+    stockConfirm({title:'Mark these as ordered?',positive:true,body:'You shared an order for <b>'+items.length+' medicine'+(items.length!==1?'s':'')+'</b>. Mark them as <b>ordered</b>, with the quantities you shared? They then disappear from the reminders until their delivery is received. Your stock numbers do not change.',keep:'No',yes:'Yes, mark as ordered',
+      onYes:async()=>{const n=await setOrdered(items.map(x=>x.m),'1',x=>(items.find(i=>i.m.serial===x)||{}).qty);closeM('stock-mov');refreshAll();snackUndo('📦 '+n+' marked as ordered',async()=>{await setOrdered(items.map(x=>x.m),'');refreshAll();toast('Undone: '+n+' back in the reminders')})}});
+  };
+  const setOrdered=async(list,val,qtyOf)=>{let n=0;for(const m of list){const q=val&&qtyOf?qtyOf(m.serial):undefined;const d=await stockAct('stock',Object.assign({op:'ordered',serial:m.serial,value:val},q?{qty:q}:{}),val?'Mark as ordered':'Clear ordered');if(d&&d.success){stockApply([d.balance]);n++}}return n};
+  const refreshAll=()=>{try{renderStock();renderBriefing();updateBadges()}catch(e){}};
+  window.clearOrderedAll=function(){
+    const list=S.stock.filter(m=>m.ordered&&!m.retired);if(!list.length)return;
+    stockConfirm({title:'Clear the ordered marks?',body:'<b>'+list.length+' medicine'+(list.length!==1?'s':'')+'</b> will no longer be marked as ordered, and will show in the reminders again if they are low. Your stock numbers do not change.',keep:'Cancel',yes:'Yes, clear them',
+      onYes:async()=>{const n=await setOrdered(list,'');refreshAll();toast('Cleared '+n+' ordered mark'+(n!==1?'s':''));openShareReorder()}});
   };
   window.__lastShare=null;
   // ---- Receive delivery starts from what you marked Ordered ----
@@ -113,11 +142,11 @@
   window.openReceiveDelivery=function(){
     _ord.apply(this,arguments);
     const ordered=S.stock.filter(m=>m.ordered&&!m.retired).sort((a,b)=>a.name.localeCompare(b.name));
-    if(ordered.length&&S._rd){S._rd.lines=ordered.map(m=>({serial:m.serial,qty:suggestQty(m)}));S._rd.fromOrders=ordered.length;rdRender()}
+    if(ordered.length&&S._rd){S._rd.lines=ordered.map(m=>({serial:m.serial,qty:m.orderedQty||suggestQty(m)}));S._rd.fromOrders=ordered.length;rdRender()}
   };
   const _rr=window.rdRender;
   window.rdRender=function(){
     _rr.apply(this,arguments);
-    if(S._rd&&S._rd.fromOrders){const b=box();if(b)b.insertAdjacentHTML('afterbegin',`<div id="rd-orders-note" class="alert al-b" style="margin-bottom:10px">📦 Started from the <b>${S._rd.fromOrders}</b> medicine${S._rd.fromOrders!==1?'s':''} you marked as ordered. Change a quantity to what actually arrived, or remove what has not come yet.</div>`)}
+    if(S._rd&&S._rd.fromOrders){const b=box();if(b)b.insertAdjacentHTML('afterbegin',`<div id="rd-orders-note" class="alert al-b" style="margin-bottom:10px">📦 Started from the <b>${S._rd.fromOrders}</b> medicine${S._rd.fromOrders!==1?'s':''} you marked as ordered, with the quantity you ordered. Change a quantity to what actually arrived, or remove what has not come yet.</div>`)}
   };
 })();
