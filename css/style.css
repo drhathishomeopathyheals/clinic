@@ -582,3 +582,18 @@ body.desktop .qc:hover { box-shadow:0 4px 16px rgba(0,0,0,.1); }
 
 
 @keyframes scr-in{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+
+/* ---- v15: stock page, picker and checkout polish ---- */
+#stock-list{padding-bottom:96px}                                  /* the floating button never covers the last card */
+#stock-chips{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}   /* a fade says "scroll for more" */
+@media(min-width:900px){#stock-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}#stock-list .tc{margin-bottom:0}#stock-list>.empty{grid-column:1/-1}}
+#mp-overlay button[onclick*="mpDone"],#mp-done{min-width:72px;min-height:38px;padding:8px 16px!important;white-space:nowrap;border-radius:999px}
+#mp-list{padding-right:30px}                                      /* room for the A-Z index */
+#update-mov #um-cols{display:block}
+@media(min-width:1000px){
+  #update-mov .mcard{max-width:980px;width:980px}
+  #update-mov #um-cols{display:flex;gap:22px;align-items:flex-start}
+  #update-mov #um-left{flex:0 0 310px;position:sticky;top:0}
+  #update-mov #um-right{flex:1;min-width:0}
+}

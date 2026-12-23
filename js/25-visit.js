@@ -16,7 +16,6 @@
   window.visitMedsHtml=function(v){
     const rows=(S.disp||[]).filter(d=>d.visitId===v.id),parts=[];
     if(rows.length)parts.push(rows.map(d=>esc(d.name)+' × <b>'+d.qty+'</b>').join('<br>'));
-    if(v.doctorNote&&String(v.doctorNote).trim())parts.push(`<div style="${PRE}">${esc(v.doctorNote)}</div>`);
     return parts.join('')||'<span style="color:var(--texts)">—</span>';
   };
   const field=(label,html)=>`<div style="margin-top:7px"><div style="font-size:11px;font-weight:700;color:var(--texts);text-transform:uppercase;letter-spacing:.04em">${label}</div><div style="font-size:13px;line-height:1.45">${html}</div></div>`;
@@ -28,7 +27,7 @@
   window.visitNo=function(v){const L=personVisits(v);return{n:L.findIndex(x=>x.id===v.id)+1,of:L.length}};
   window.visitBodyHtml=function(v){
     const vn=visitNo(v),older=vn.of-vn.n>=5;          // the 5 newest visits are open; older ones fold away (tap to open)
-    const inner=field('Chief complaint',text(v.complaint))+field('Notes',text(v.notes))+field('Medicines given',visitMedsHtml(v))
+    const inner=field('Chief complaint',text(v.complaint))+field('Clinical notes',text(v.notes))+field('Medicines given',visitMedsHtml(v))+(String(v.doctorNote||'').trim()?field('Medicine notes',text(v.doctorNote)):'')
       +(fuText(v.followup)?field('Follow-up',esc(fuText(v.followup))):'')
       +`<div style="margin-top:8px"><button type="button" class="btn bo bxs" onclick="openEditM('${esc(v.id)}')">✎ Edit this visit</button></div>`;
     const tag=vn.n?`<div style="font-size:11px;font-weight:700;color:var(--blue);margin-top:4px">Visit ${vn.n} of ${vn.of}</div>`:'';
@@ -42,7 +41,7 @@
   window.lastVisitPanelHtml=function(v,big){
     const sa=[v.sex,v.age?v.age+' yrs':''].filter(Boolean).join(' · ');
     return `<div style="${big?'':'background:var(--greyl);border-radius:var(--r);padding:10px 12px;'}font-size:13px"><div style="font-size:12px;color:var(--texts);margin-bottom:2px"><b>Last visit</b> · ${esc(when(v))}${v.status?' · '+esc(v.status):''}${v.amount?' · '+esc(fmtRev(v.amount)):''}${sa?' · '+esc(sa):''}</div>`
-      +field('Chief complaint',text(v.complaint))+field('Notes',text(v.notes))+field('Medicines given',visitMedsHtml(v))+(big&&v.source?field('Source',esc(v.source)):'')+'</div>';
+      +field('Chief complaint',text(v.complaint))+field('Clinical notes',text(v.notes))+field('Medicines given',visitMedsHtml(v))+(String(v.doctorNote||'').trim()?field('Medicine notes',text(v.doctorNote)):'')+(big&&v.source?field('Source',esc(v.source)):'')+'</div>';
   };
   // checkout: show the last visit, and fill THIS visit's boxes from it (edit, then save)
   const _ou=window.openUpdateM;
@@ -52,7 +51,7 @@
     const fin=p.status==='Checked Out'||p.status==='Done',last=lastVisitOfPerson(p,p.id);
     g('um-cc').value=p.complaint||'';
     g('um-notes').value=p.notes||(fin?'':(last&&last.notes)||'');
-    g('um-note').value=p.doctorNote||(fin?'':(last&&last.doctorNote)||'');
+    g('um-note').value=p.doctorNote||'';
     g('um-last').innerHTML=last?`<div style="margin-bottom:12px">${lastVisitPanelHtml(last)}</div>`:'';
     ['um-cc','um-notes','um-note'].forEach(i=>{const t=g(i);t.style.height='auto';t.style.height=Math.min(Math.max(t.scrollHeight,56),260)+'px'});
   }

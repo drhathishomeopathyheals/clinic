@@ -32,7 +32,7 @@
     if(!S.stockReady){box.innerHTML=h+'<div style="font-size:12px;color:var(--texts);margin-bottom:12px">The stock list is not set up yet, so medicines cannot be recorded here. (Home → Stock → Create the stock tabs.)</div>';return}
     const last=co.last;
     h+=last?(last.lines?`<div style="background:var(--greyl);border-radius:var(--r);padding:9px 11px;font-size:12.5px;margin-bottom:10px"><b>Given last time</b> (${esc(fmtDay(last.ts))}): ${last.lines.map(l=>esc(l.name)+' × '+l.qty).join(', ')}</div>`
-      :`<div style="background:var(--greyl);border-radius:var(--r);padding:9px 11px;font-size:12.5px;margin-bottom:10px"><b>Typed note</b> (${esc(fmtDay(last.ts))}): ${esc(last.legacy)}</div>`)
+      :'')
       :'<div style="font-size:12.5px;color:var(--texts);margin-bottom:8px">No earlier medicines on record for this patient.</div>';
     if(co.dropped&&co.dropped.length)h+=`<div style="font-size:12px;color:#92400e;background:#fffbeb;border-radius:var(--r);padding:7px 10px;margin-bottom:8px">Not pre-selected (no longer stocked): ${co.dropped.map(esc).join(', ')}</div>`;
     h+='<div style="font-size:12px;font-weight:700;color:var(--texts);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Given this time</div>';
@@ -73,7 +73,7 @@
   };
   window.coNewMed=function(){
     const out=document.getElementById('co-results');if(!out||!S._co.newName)return;
-    out.innerHTML='<div style="padding:8px 0;font-size:13px">What type is <b>'+esc(S._co.newName)+'</b>?</div><div class="tg">'+['Dilution','Pills','Syrup','Other'].map(t=>`<button class="to" onclick="coAddNew('${t}')">${t}</button>`).join('')+'</div>';
+    out.innerHTML='<div style="padding:8px 0;font-size:13px">What type is <b>'+esc(S._co.newName)+'</b>?</div><div class="tg">'+medTypeList().all.map(t=>`<button class="to" onclick="coAddNew('${esc(t)}')">${esc(t)}</button>`).join('')+'</div>';
   };
   window.coAddNew=function(type){
     const name=S._co.newName.replace(/\s+/g,' ').trim();if(!name)return;

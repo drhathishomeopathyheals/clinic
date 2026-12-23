@@ -90,6 +90,7 @@
     const c={setup:0,negative:0,below:0,at:0};r.items.forEach(x=>c[x.level]++);
     const parts=[];if(c.below+c.at)parts.push((c.below+c.at)+' to reorder');if(c.setup)parts.push(c.setup+' to count');if(c.negative)parts.push(c.negative+' negative');
     let h='';
+    if(!r.items.length&&r.ordered.length)h+=`<div class="sl" style="margin-top:14px">💊 Medicines stock</div>`;
     if(r.items.length){const worst=c.negative||c.below?'#dc2626':c.at?'#ea580c':'#7c3aed';
       h+=`<div class="sl" style="margin-top:14px">💊 Medicines stock</div><div class="tc" id="mr-all" style="margin-bottom:10px;border-left:4px solid ${worst}"><div class="tc-top"><div style="min-width:0"><div class="tc-name">${r.items.length} medicine${r.items.length!==1?'s':''} need${r.items.length===1?'s':''} attention</div><div class="tc-det">${esc(parts.join(' · '))}</div><div class="tc-det">${esc(r.items.slice(0,3).map(x=>x.m.name).join(', '))}${r.items.length>3?' and '+(r.items.length-3)+' more':''}</div></div><div style="font-size:22px;font-weight:800;color:${worst}">${r.items.length}</div></div><div style="margin-top:8px"><button class="btn bp bfl" onclick="openStockTask()">Open the list</button></div></div>`}
     if(r.ordered.length)h+=`<div style="font-size:12px;color:var(--texts);margin:2px 0 10px">📦 ${r.ordered.length} ordered, waiting for delivery: ${esc(r.ordered.slice(0,3).map(({m})=>m.name).join(', '))}${r.ordered.length>3?'…':''}</div>`;
@@ -99,15 +100,27 @@
     const r=stockReminders(),items=r.items;
     if(!items.length){try{closeM('stock-mov')}catch(e){}try{renderBriefing();updateBadges()}catch(e){}return}
     const by=l=>items.filter(x=>x.level===l).map(x=>x.m).sort((a,b)=>a.name.localeCompare(b.name));
-    const setup=by('setup'),neg=by('negative'),reord=items.filter(x=>x.level==='below'||x.level==='at').map(x=>x.m).sort((a,b)=>a.name.localeCompare(b.name));
-    const row=(m,lv,extra)=>`<div style="padding:9px 0;border-bottom:1px solid var(--border)" data-mrow="${m.serial}"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(m.name)}</div><div style="font-size:12px;color:var(--texts)">${esc(m.type)} · <span style="color:${COLOR[lv]}">${lvName[lv]}</span> · ${m.qty} left (min ${m.min})</div></div></div>${extra}</div>`;
-    const btns=(m,lv,ord)=>`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${ord?`<button class="btn bo bxs" onclick="stOrdered(${m.serial})">📦 Ordered</button>`:''}<button class="btn bp bxs" onclick="stUpdate(${m.serial})">Update stock</button><button class="btn bsl bxs" onclick="stDiscard(${m.serial},'${lv}')">Discard</button></div>`;
+    const setup=by('setup'),neg=by('negative');
+    const reord=items.filter(x=>x.level==='below'||x.level==='at').map(x=>x.m).sort((a,b)=>(a.qty-a.min)-(b.qty-b.min)||a.name.localeCompare(b.name));   // most urgent first (below minimum, then at minimum)
+    const row=(m,lv,ord)=>`<div style="padding:8px 0;border-bottom:1px solid var(--border)" data-mrow="${m.serial}"><div style="font-size:14px;font-weight:600;line-height:1.25">${esc(m.name)}</div><div style="font-size:12px;color:var(--texts);margin-bottom:6px">${esc(m.type)} · <span style="color:${COLOR[lv]};font-weight:600">${lvName[lv]}</span> · ${m.qty} left (min ${m.min})</div><div style="display:flex;gap:6px;flex-wrap:wrap">${ord?`<button class="btn bo bxs" style="min-height:36px" onclick="stOrdered(${m.serial})">📦 Ordered</button>`:''}<button class="btn bp bxs" style="min-height:36px" onclick="stUpdate(${m.serial})">Update stock</button><button class="btn bsl bxs" style="min-height:36px" onclick="stDiscard(${m.serial},'${lv}')">Discard</button></div></div>`;
+    const atMin=reord.filter(m=>m.qty===m.min).length;
     let h=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Medicines stock (${items.length})</h2><div style="font-size:13px;color:var(--texts);margin-bottom:10px">Update the stock (Receive delivery or Set count) and an item leaves this list by itself, nothing to tick. <b>Discard</b> hides an item until its stock gets worse.</div>`;
-    if(reord.length)h+=`<div class="sl" style="margin:10px 0 2px">To reorder (${reord.length})</div>`+reord.map(m=>{const lv=m.qty<m.min?'below':'at';return row(m,lv,btns(m,lv,true))}).join('');
-    if(neg.length)h+=`<div class="sl" style="margin:14px 0 2px">Stock negative: given without stock (${neg.length})</div>`+neg.map(m=>row(m,'negative',btns(m,'negative',false))).join('');
-    if(setup.length)h+=`<div class="sl" style="margin:14px 0 2px">To count (${setup.length})</div><div style="font-size:12px;color:var(--texts);margin-bottom:4px">Enter what is on the shelf. Leave a row empty to do it later.</div>`+setup.map(m=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(m.name)}</div><div style="font-size:11px;color:var(--texts)">${esc(m.type)}</div></div><div style="text-align:center"><div style="font-size:10px;color:var(--texts)">Count</div><input type="number" inputmode="numeric" min="0" step="1" data-su="${m.serial}" style="width:64px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></div><div style="text-align:center"><div style="font-size:10px;color:var(--texts)">Min</div><input type="number" inputmode="numeric" min="0" step="1" data-sm="${m.serial}" value="${m.min}" style="width:54px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></div><button class="btn bsl bxs" onclick="stDiscard(${m.serial},'setup')">Discard</button></div>`).join('')+`<div id="su-err" class="alert al-r" style="display:none;margin-top:8px"></div><button class="btn bgrs bfl" style="margin-top:10px" id="su-save" onclick="saveSetupList()">Save the counts</button>`;
+    if(reord.length)h+=`<div class="sl" style="margin:10px 0 6px">To reorder (${reord.length})</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="btn bo bsm" style="flex:1;min-width:150px;min-height:40px" onclick="stOrderedAll()">📦 Mark all ${reord.length} as ordered</button>${atMin?`<button class="btn bsl bsm" style="flex:1;min-width:150px;min-height:40px" onclick="stDiscardAll()">Discard the ${atMin} at minimum</button>`:''}</div>`+reord.map(m=>{const lv=m.qty<m.min?'below':'at';return row(m,lv,true)}).join('');
+    if(neg.length)h+=`<div class="sl" style="margin:14px 0 2px">Stock negative: given without stock (${neg.length})</div>`+neg.map(m=>row(m,'negative',false)).join('');
+    if(setup.length)h+=`<div class="sl" style="margin:14px 0 2px">To count (${setup.length})</div><div style="font-size:12px;color:var(--texts);margin-bottom:4px">Enter what is on the shelf. Leave a row empty to do it later.</div>`+setup.map(m=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(m.name)}</div><div style="font-size:11px;color:var(--texts)">${esc(m.type)}</div></div><div style="text-align:center"><div style="font-size:10px;color:var(--texts)">Count</div><input type="number" inputmode="numeric" min="0" step="1" data-su="${m.serial}" style="width:64px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></div><div style="text-align:center"><div style="font-size:10px;color:var(--texts)">Min</div><input type="number" inputmode="numeric" min="0" step="1" data-sm="${m.serial}" value="${m.min}" style="width:54px;text-align:center;font-size:16px;padding:6px 2px;border:1px solid var(--border);border-radius:8px"></div><button class="btn bsl bxs" style="min-height:36px" onclick="stDiscard(${m.serial},'setup')">Discard</button></div>`).join('')+`<div id="su-err" class="alert al-r" style="display:none;margin-top:8px"></div><button class="btn bgrs bfl" style="margin-top:10px" id="su-save" onclick="saveSetupList()">Save the counts</button>`;
     h+=`<button class="btn bo bfl" style="margin-top:12px" onclick="closeM('stock-mov')">Close</button>`;
     document.getElementById('stock-mov').classList.add('on');box().innerHTML=h;
+  };
+  // bulk actions: ask once, then apply to every item in that group
+  window.stOrderedAll=function(){
+    const list=stockReminders().items.filter(x=>x.level==='below'||x.level==='at').map(x=>x.m);if(!list.length)return;
+    stockConfirm({title:'📦 Mark all as ordered?',body:'You are about to mark <b>'+list.length+' medicines</b> as ordered. They stay hidden from the reminders until their stock arrives.',keep:'Cancel',yes:'Yes, mark all',
+      onYes:async()=>{let n=0;for(const m of list){const d=await stockAct('stock',{op:'ordered',serial:m.serial,value:'1'},'Mark as ordered');if(d&&d.success){stockApply([d.balance]);n++}}toast('📦 '+n+' marked as ordered');afterAct()}});
+  };
+  window.stDiscardAll=function(){
+    const list=stockReminders().items.filter(x=>x.level==='at').map(x=>x.m);if(!list.length)return;
+    stockConfirm({title:'⚠️ Discard these reminders?',body:'You are about to <b>discard '+list.length+' reminders</b> for medicines that are exactly AT their minimum. They come back only if the stock gets worse.',keep:'Keep them',yes:'Yes, discard',
+      onYes:async()=>{let n=0;for(const m of list){const d=await stockAct('stock',{op:'dismiss',serial:m.serial,level:'at'},'Dismiss reminder');if(d&&d.success){stockApply([d.balance]);const mm=S.stock.find(x=>x.serial===m.serial);if(mm)mm.dismissed='at';n++}}toast('Discarded '+n);afterAct()}});
   };
   const afterAct=()=>{try{renderBriefing();updateBadges()}catch(e){}try{renderStock()}catch(e){}openStockTask()};
   window.stOrdered=async function(serial){const d=await stockAct('stock',{op:'ordered',serial,value:'1'},'Mark as ordered');if(d&&d.success){stockApply([d.balance]);toast('📦 Marked as ordered')}afterAct()};
@@ -159,5 +172,24 @@
     eodAutoStatus();
   };
   const _rb=window.renderBriefing;
-  if(typeof _rb==='function')window.renderBriefing=function(){const r=_rb.apply(this,arguments);try{eodAutoInit()}catch(e){}return r};
+  // ---- the Briefing's sections always appear in the order the clinic works through its day ----
+  const BR_ORDER=[[/Urgent/,10],[/Doctor review/,20],[/Calls to make/,30],[/Google review/,40],[/Tomorrow/,50],[/Courier/,60],[/Medicines stock/,70],[/Before closing/,80],[/End of day/,99]];
+  const brPri=t=>{for(const [re,p] of BR_ORDER)if(re.test(t))return p;return 85};
+  const isHdr=k=>k.classList&&(k.classList.contains('bsec-hdr')||(k.classList.contains('sl')&&/Courier pending|Medicines stock|Google review/.test(k.innerText||'')));
+  window.briefingReorder=function(){
+    const root=document.getElementById('briefing-cnt');if(!root)return;
+    const groups=[];let cur={p:0,els:[]};groups.push(cur);
+    [...root.children].forEach(k=>{if(isHdr(k)){cur={p:brPri(k.innerText||''),els:[k]};groups.push(cur)}else cur.els.push(k)});
+    const sorted=groups.map((g,i)=>({g,i})).sort((a,b)=>a.g.p-b.g.p||a.i-b.i);
+    if(sorted.every((x,i)=>x.i===i))return;                       // already in order
+    sorted.forEach(x=>x.g.els.forEach(el=>root.appendChild(el)));
+  };
+  if(typeof _rb==='function')window.renderBriefing=function(){const r=_rb.apply(this,arguments);try{briefingReorder()}catch(e){}try{eodAutoInit()}catch(e){}return r};
+
+  // ---- medicine TYPES come from your own list (never a fixed set) ----
+  window.medTypeList=function(){
+    const cnt={};(S.stock||[]).filter(x=>!x.retired).forEach(x=>{const t=x.type||'Unspecified';cnt[t]=(cnt[t]||0)+1});
+    const present=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b));
+    return{present:present,all:present.concat(['Tablets','Gel','Syrup','Drops','Dilution','Ointment','Oil','Unspecified'].filter(t=>present.indexOf(t)<0))};
+  };
 })();

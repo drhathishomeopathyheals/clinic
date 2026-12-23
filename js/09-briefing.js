@@ -173,13 +173,13 @@ function renderBriefing(){
   if(doctorReviewTasks.length){
     h+=`<div class="bsec-hdr action">🩺 Doctor review (${doctorReviewTasks.length})</div>`;
     doctorReviewTasks.forEach(t=>{
-      h+=`<div class="btc" id="btc-${t.id}">
-        <div class="btc-top">
+      h+=`<div class="tc" style="margin-bottom:10px;border-left:4px solid #b45309" id="btc-${t.id}">
+        <div class="tc-top">
           <div>
-            <div class="btc-name">${escH(t.name)}</div>
-            <div class="btc-det">${escH(t.detail||'')}</div>
+            <div class="tc-name">${escH(t.name)}</div>
+            <div class="tc-det">${escH(t.detail||'')}</div>
           </div>
-          <button class="btn bo bxs" onclick="dismissTask('${t.id}')">✓ Noted</button>
+          <button class="btn bo bsm" onclick="dismissTask('${t.id}')">✓ Noted</button>
         </div>
         <div style="margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border)">
           <div style="font-size:11px;color:var(--texts);margin-bottom:6px">Want this patient back? Pick a follow-up date: a reminder call is set for the day before.</div>
@@ -241,7 +241,7 @@ function renderBriefing(){
   h+=window.reviewSectionHtml?reviewSectionHtml():'';
 // ══ SECTION 4: TOMORROW ══════════════════════════════════════
   if(tomorrowAppts.length){
-    h+=`<div class="bsec-hdr tomorrow">🗓 Tomorrow (${tomorrowAppts.length} appointments)</div>`;
+    h+=`<div class="bsec-hdr tomorrow">🗓 Tomorrow (${tomorrowAppts.length} appointment${tomorrowAppts.length!==1?'s':''})</div>`;
     tomorrowAppts.forEach(a=>{
       const sc=a.status==='Confirmed'?'b-green':'b-amber';
       h+=`<div class="tc" id="btmr-${a.id}">

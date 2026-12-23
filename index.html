@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#C0392B">
   <title>Dr. Hathi's Homeopathy Heals</title>
-  <link rel="stylesheet" href="css/style.css?v=20261223-1441">
+  <link rel="stylesheet" href="css/style.css?v=20261223-1635">
 </head>
 
 <body>
@@ -78,7 +78,7 @@
 <!-- STOCK MANAGEMENT -->
 <div class="scr" id="scr-stock">
   <div class="hdr"><button class="hbk" onclick="goBack()">‹</button><div class="htitle"><h1 style="font-size:16px">Stock management</h1><p id="stock-sub"></p></div><button class="hic" onclick="stockAddForm()" title="Add a medicine" aria-label="Add a medicine">＋</button></div>
-  <div class="cnt"><input class="fi" id="stock-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Search medicines…" oninput="stockSearch(this.value)" style="margin-bottom:8px"><div id="stock-tools" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn bgrs" style="flex:1" onclick="openReceiveDelivery()">📥 Receive delivery</button><button class="btn bo" style="flex:1" onclick="stockAddForm()">＋ Add medicine</button><button class="btn bo" style="flex:1 1 100%" onclick="openStockDay(todayStr())">📅 Stock by day</button></div><div class="tg" id="stock-chips" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div id="stock-list"></div></div>
+  <div class="cnt"><input class="fi" id="stock-q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="Search medicines…" oninput="stockSearch(this.value)" style="margin-bottom:8px"><div id="stock-tools" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn bgrs" style="flex:1;min-height:46px;font-size:14px" onclick="openReceiveDelivery()">📥 Receive delivery</button><button class="btn bo" style="flex:1;min-height:46px;font-size:14px" onclick="stockAddForm()">＋ Add medicine</button><button class="btn bo" style="flex:1 1 100%;min-height:46px;font-size:14px" onclick="openStockDay(todayStr())">📅 Stock by day</button></div><div class="tg" id="stock-chips" style="margin-bottom:10px;overflow-x:auto;flex-wrap:nowrap"></div><div id="stock-list"></div></div>
 </div>
 
 <!-- PATIENT 360 -->
@@ -186,13 +186,15 @@
     <button onclick="this.closest('.mov').classList.remove('on')" style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--texts);line-height:1;padding:4px">✕</button><p style="font-size:var(--fs-sm);color:var(--texts);margin-bottom:16px">Record notes · amount · check out</p>
 
       <!-- The last visit for reference, then THIS visit's complaint and notes (the last visit's notes are filled in: edit them and save) -->
-      <div id="um-last"></div>
+      <div id="um-cols"><div id="um-left"><div id="um-last"></div></div><div id="um-right">
       <div class="sl" style="margin-bottom:6px">Chief complaint — this visit</div>
       <textarea class="fi" id="um-cc" rows="2" style="margin-bottom:12px;min-height:56px;resize:vertical"></textarea>
-      <div class="sl" style="margin-bottom:6px">Notes <span style="font-weight:400;color:var(--texts)">(clinical notes, plan, advice)</span></div>
+      <div class="sl" style="margin-bottom:6px">Clinical notes <span style="font-weight:400;color:var(--texts)">(plan, advice, X-ray…)</span></div>
       <textarea class="fi" id="um-notes" rows="3" placeholder="Treatment plan, advice, X-ray…" style="margin-bottom:12px;min-height:80px;resize:vertical"></textarea>
       <!-- Medicines: what was given last time, and what is given this time -->
       <div id="um-meds"></div>
+      <div class="sl" style="margin:4px 0 6px">Medicine notes <span style="font-weight:400;color:var(--texts)">(dose, instructions, anything not in the stock list)</span></div>
+      <textarea class="fi" id="um-note" rows="2" placeholder="e.g. constipation tablet 3x, take after food" style="margin-bottom:14px;min-height:64px;resize:vertical"></textarea>
 
       <!-- Step 1: Payment -->
       <div id="um-step-pay">
@@ -217,15 +219,14 @@
         <input class="fi" id="um-fu-date" type="date" style="margin-bottom:6px;color-scheme:light"><div style="font-size:12px;color:var(--texts);margin-bottom:12px">Pick the date the patient should come back. A reminder call is set for the day before; no appointment slot is blocked.</div>
       </div>
 
-      <!-- Step 3: Medicines given (typed) -->
-      <div class="sl" style="margin-bottom:8px">Medicines given — other / typed <span style="font-weight:400;color:var(--texts)">(anything not picked from the stock list; the last visit's text is filled in)</span></div>
-      <textarea class="fi" id="um-note" placeholder="Prescription, instructions…" style="margin-bottom:12px;min-height:80px"></textarea>
-
       <div id="um-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
 
-      <!-- Checkout button -->
+      <!-- Checkout button (stays in view while the form scrolls) -->
+      <div id="um-actions" style="position:sticky;bottom:-24px;background:#fff;padding:10px 0 6px;margin-top:8px;border-top:1px solid var(--border);z-index:2">
       <button class="btn bgrs bfl" style="font-size:var(--fs-base);padding:14px;margin-bottom:8px" onclick="saveUpdate()">Review &amp; proceed →</button>
       <button class="btn bo bfl" onclick="closeM('update-mov')" style="margin-bottom:4px">Cancel</button>
+      </div>
+      </div></div>
     </div>
   </div>
 </div>
@@ -287,8 +288,8 @@
       <div class="fg"><label class="fl">Location</label><input class="fi" id="edit-loc" type="text"></div>
       <div class="fg"><label class="fl">Sex &amp; Age</label><div style="display:flex;gap:8px;align-items:center"><div class="tg" id="edit-sex" style="flex:1"><button type="button" class="to" data-v="Male" onclick="addSex(this)">Male</button><button type="button" class="to" data-v="Female" onclick="addSex(this)">Female</button><button type="button" class="to" data-v="Other" onclick="addSex(this)">Other</button></div><input class="fi" id="edit-age" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="Age" style="width:84px;flex:none" onkeydown="if(/^[eE+\-.,]$/.test(event.key))event.preventDefault()"></div></div>
       <div class="fg" id="edit-visit-fields"><label class="fl">Chief complaint</label><textarea class="fi" id="edit-cc" rows="2" style="min-height:56px;resize:vertical;margin-bottom:8px"></textarea>
-        <label class="fl">Notes <span style="font-weight:400;color:var(--texts)">(clinical notes, plan, advice)</span></label><textarea class="fi" id="edit-notes" rows="3" style="min-height:70px;resize:vertical;margin-bottom:8px"></textarea>
-        <label class="fl">Medicines given <span style="font-weight:400;color:var(--texts)">(typed text; the stock medicines are shown on the card)</span></label><textarea class="fi" id="edit-meds" rows="2" style="min-height:56px;resize:vertical"></textarea></div>
+        <label class="fl">Clinical notes <span style="font-weight:400;color:var(--texts)">(plan, advice, X-ray…)</span></label><textarea class="fi" id="edit-notes" rows="3" style="min-height:70px;resize:vertical;margin-bottom:8px"></textarea>
+        <label class="fl">Medicine notes <span style="font-weight:400;color:var(--texts)">(dose, instructions, anything not in the stock list)</span></label><textarea class="fi" id="edit-meds" rows="2" style="min-height:56px;resize:vertical"></textarea></div>
       <div id="edit-err" class="alert al-r" style="display:none;margin-bottom:8px"></div>
       <button class="btn bgrs bfl" style="padding:14px" onclick="saveEdit()">Save changes</button>
       <button class="btn bo bfl" onclick="closeM('edit-mov')" style="margin-top:8px">Cancel</button>
@@ -385,32 +386,32 @@
     </div>
   </div>
 </div>
-<script src="js/01-config.js?v=20261223-1441"></script>
-<script src="js/02-state.js?v=20261223-1441"></script>
-<script src="js/03-api.js?v=20261223-1441"></script>
-<script src="js/04-helpers.js?v=20261223-1441"></script>
-<script src="js/05-startup.js?v=20261223-1441"></script>
-<script src="js/06-home.js?v=20261223-1441"></script>
-<script src="js/07-queue.js?v=20261223-1441"></script>
-<script src="js/08-appointments.js?v=20261223-1441"></script>
-<script src="js/09-briefing.js?v=20261223-1441"></script>
-<script src="js/10-analytics.js?v=20261223-1441"></script>
-<script src="js/11-fitness.js?v=20261223-1441"></script>
-<script src="js/12-search.js?v=20261223-1441"></script>
-<script src="js/13-voice.js?v=20261223-1441"></script>
-<script src="js/14-safety.js?v=20261223-1441"></script>
-<script src="js/15-outbox.js?v=20261223-1441"></script>
-<script src="js/16-pin.js?v=20261223-1441"></script>
-<script src="js/17-courier.js?v=20261223-1441"></script>
-<script src="js/18-patients.js?v=20261223-1441"></script>
-<script src="js/19-followup.js?v=20261223-1441"></script>
-<script src="js/20-stock.js?v=20261223-1441"></script>
-<script src="js/21-checkout.js?v=20261223-1441"></script>
-<script src="js/22-picker.js?v=20261223-1441"></script>
-<script src="js/23-review.js?v=20261223-1441"></script>
-<script src="js/24-fixes.js?v=20261223-1441"></script>
-<script src="js/25-visit.js?v=20261223-1441"></script>
-<script src="js/26-stockday.js?v=20261223-1441"></script>
+<script src="js/01-config.js?v=20261223-1635"></script>
+<script src="js/02-state.js?v=20261223-1635"></script>
+<script src="js/03-api.js?v=20261223-1635"></script>
+<script src="js/04-helpers.js?v=20261223-1635"></script>
+<script src="js/05-startup.js?v=20261223-1635"></script>
+<script src="js/06-home.js?v=20261223-1635"></script>
+<script src="js/07-queue.js?v=20261223-1635"></script>
+<script src="js/08-appointments.js?v=20261223-1635"></script>
+<script src="js/09-briefing.js?v=20261223-1635"></script>
+<script src="js/10-analytics.js?v=20261223-1635"></script>
+<script src="js/11-fitness.js?v=20261223-1635"></script>
+<script src="js/12-search.js?v=20261223-1635"></script>
+<script src="js/13-voice.js?v=20261223-1635"></script>
+<script src="js/14-safety.js?v=20261223-1635"></script>
+<script src="js/15-outbox.js?v=20261223-1635"></script>
+<script src="js/16-pin.js?v=20261223-1635"></script>
+<script src="js/17-courier.js?v=20261223-1635"></script>
+<script src="js/18-patients.js?v=20261223-1635"></script>
+<script src="js/19-followup.js?v=20261223-1635"></script>
+<script src="js/20-stock.js?v=20261223-1635"></script>
+<script src="js/21-checkout.js?v=20261223-1635"></script>
+<script src="js/22-picker.js?v=20261223-1635"></script>
+<script src="js/23-review.js?v=20261223-1635"></script>
+<script src="js/24-fixes.js?v=20261223-1635"></script>
+<script src="js/25-visit.js?v=20261223-1635"></script>
+<script src="js/26-stockday.js?v=20261223-1635"></script>
 <script>
 // ── Bootstrap ────────────────────────────────────────────────
 checkDesktop();
@@ -434,7 +435,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadAll
 // Desktop shortcut hint
 setTimeout(()=>{
   if(document.body.classList.contains('desktop'))
-    toast('Shortcuts: 1-5 tabs · N new patient · B book · / search', 3500);
+    if(!document.querySelector('.mov.on'))toast('Shortcuts: 1-5 tabs · N new patient · B book · / search', 3500);
 }, 1500);
 document.addEventListener('DOMContentLoaded', ()=>{
   document.querySelectorAll('#hhhLogo,#sidebarLogo').forEach(el=>el.src=LOGO_SRC);

@@ -29,13 +29,13 @@
   window.mpDec=function(serial){const o=st.o,n=Math.max(0,(o.getQty(serial)||0)-1);o.setQty(serial,n);mpRender(true)};
   window.mpIdx=function(L){const e=document.querySelector(`#mp-list [data-g="${L}"]`);if(e)e.scrollIntoView({block:'start'})};
   window.mpNew=function(){const n=(st.q||'').trim();if(!n)return;st.newName=n;const b=document.getElementById('mp-new');
-    b.innerHTML=`<div style="font-size:13px;margin-bottom:6px">Type of <b>${esc(n)}</b>?</div><div class="tg">${['Dilution','Pills','Syrup','Other'].map(t=>`<button class="to" onclick="mpNewType('${t}')">${t}</button>`).join('')}</div>`};
+    b.innerHTML=`<div style="font-size:13px;margin-bottom:6px">Type of <b>${esc(n)}</b>?</div><div class="tg">${medTypeList().all.map(t=>`<button class="to" onclick="mpNewType('${esc(t)}')">${esc(t)}</button>`).join('')}</div>`};
   window.mpNewType=function(t){const o=st.o;if(o.onNew)o.onNew(st.newName,t);st.q='';const q=document.getElementById('mp-q');if(q)q.value='';mpRender(true)};
   function mpRender(keepScroll){
     if(!st)return;const o=st.o,list=document.getElementById('mp-list');if(!list)return;const keep=keepScroll?list.scrollTop:0;
     const act=S.stock.filter(m=>!m.retired);
-    const types=['All',...['Dilution','Pills','Syrup','Other'].filter(t=>act.some(m=>m.type===t))];
-    document.getElementById('mp-types').innerHTML=types.map(t=>`<button class="to${st.type===t?' on':''}" style="white-space:nowrap" onclick="mpType('${t}')">${t}</button>`).join('');
+    const types=['All',...medTypeList().present];
+    document.getElementById('mp-types').innerHTML=types.map(t=>`<button class="to${st.type===t?' on':''}" style="white-space:nowrap" onclick="mpType('${esc(t)}')">${esc(t)}</button>`).join('');
     const rows=act.filter(m=>(st.type==='All'||m.type===st.type)&&stockMatch(m,st.q)).sort((a,b)=>a.name.localeCompare(b.name));
     const sel=act.filter(m=>(o.getQty(m.serial)||0)>0).length;
     document.getElementById('mp-sub').textContent=`${act.length} medicines`+(sel?` · ${sel} selected`:'');

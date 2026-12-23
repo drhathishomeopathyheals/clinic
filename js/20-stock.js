@@ -15,7 +15,7 @@
     S.stockReady=rows.length>0&&String(rows[0][0]||'').trim()==='Serial No';
     S.stock=[];
     rows.forEach((r,i)=>{if(i===0||(r[0]===''&&r[1]===''))return;
-      S.stock.push({row:i+1,serial:num(r[0]),name:_T(r[1]),qty:num(r[2]),type:_T(r[3])||'Other',min:num(r[4]),setup:_T(r[5])==='Yes',
+      S.stock.push({row:i+1,serial:num(r[0]),name:_T(r[1]),qty:num(r[2]),type:_T(r[3])||'Unspecified',min:num(r[4]),setup:_T(r[5])==='Yes',
         ordered:(typeof normDate==='function'?normDate(r[6]):_T(r[6]))||'',dismissed:_T(r[7]),retired:_T(r[9])==='Yes',alias:_T(r[10])})});
     S.disp=[];
     (Array.isArray(dv)?dv:[]).forEach((r,i)=>{if(i===0||!r[0])return;
@@ -157,7 +157,7 @@
       <div style="display:flex;gap:8px;margin-bottom:12px"><input class="fi" id="sd-count" type="number" inputmode="numeric" min="0" placeholder="Count on the shelf" style="flex:1"><button class="btn bo" onclick="stockSetCount(${m.serial})">Save count</button></div>
       <div class="sl" style="margin-bottom:6px">Details</div>
       <div style="margin-bottom:12px"><label class="fl">Medicine name</label><input class="fi" id="sd-name" type="text" value="${esc(m.name)}" style="margin-bottom:8px">
-        <label class="fl">Type</label><div class="tg" id="sd-type" style="margin-bottom:8px">${['Dilution','Pills','Syrup','Other'].map(t=>`<button class="to${m.type===t?' on':''}" data-v="${t}" onclick="selTg(this)">${t}</button>`).join('')}</div>
+        <label class="fl">Type</label><div class="tg" id="sd-type" style="margin-bottom:8px">${medTypeList().all.concat(m.type&&medTypeList().all.indexOf(m.type)<0?[m.type]:[]).map(t=>`<button class="to${m.type===t?' on':''}" data-v="${esc(t)}" onclick="selTg(this)">${esc(t)}</button>`).join('')}</div><input class="fi" id="sd-type-new" type="text" maxlength="30" placeholder="…or type a new type (optional)" style="margin-bottom:8px">
         <label class="fl">Short name <span style="font-weight:400;color:var(--texts)">(optional — what you call it, searched like the name)</span></label><input class="fi" id="sd-alias" type="text" value="${esc(m.alias||'')}" style="margin-bottom:8px">
         <label class="fl">Minimum order level</label><input class="fi" id="sd-min" type="number" inputmode="numeric" min="0" value="${m.min}" style="margin-bottom:8px">
         <button class="btn bo bfl" onclick="stockSaveDetails(${m.serial})">Save details</button></div>
@@ -184,7 +184,7 @@
     const box=document.getElementById('stock-mov-cnt');
     box.innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:10px">Add a medicine</h2>
       <label class="fl">Medicine name (with the potency)</label><input class="fi" id="sa-name" type="text" placeholder="e.g. HAIR Fall" style="margin-bottom:10px">
-      <label class="fl">Type</label><div class="tg" id="sa-type" style="margin-bottom:10px"><button class="to on" data-v="Dilution" onclick="selTg(this)">Dilution</button><button class="to" data-v="Pills" onclick="selTg(this)">Pills</button><button class="to" data-v="Syrup" onclick="selTg(this)">Syrup</button><button class="to" data-v="Other" onclick="selTg(this)">Other</button></div>
+      <label class="fl">Type</label><div class="tg" id="sa-type" style="margin-bottom:6px">${medTypeList().all.map(t=>`<button class="to${t==='Unspecified'?' on':''}" data-v="${esc(t)}" onclick="selTg(this)">${esc(t)}</button>`).join('')}</div><input class="fi" id="sa-type-new" type="text" maxlength="30" placeholder="…or type a new type (optional)" style="margin-bottom:10px">
       <label class="fl">Short name <span style="font-weight:400;color:var(--texts)">(optional)</span></label><input class="fi" id="sa-alias" type="text" placeholder="e.g. what you call it" style="margin-bottom:10px">
       <div style="display:flex;gap:8px;margin-bottom:12px"><div style="flex:1"><label class="fl">Stock now *</label><input class="fi" id="sa-qty" type="number" inputmode="numeric" min="0" placeholder="count"></div><div style="flex:1"><label class="fl">Minimum order level *</label><input class="fi" id="sa-min" type="number" inputmode="numeric" min="0" placeholder="reorder at"></div></div>
       <button class="btn bgrs bfl" onclick="stockAddSave()">Add medicine</button><button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Cancel</button>`;
@@ -193,7 +193,7 @@
   window.stockAddSave=async function(){
     const name=(document.getElementById('sa-name').value||'').trim();if(!name){toast('⚠️ Type the medicine name');return}
     const q=wholeNum('sa-qty',0),m=wholeNum('sa-min',0);if(q===null||m===null)return;
-    const type=document.querySelector('#sa-type .to.on')?.dataset.v||'Other';
+    const type=((document.getElementById('sa-type-new')||{}).value||'').trim()||document.querySelector('#sa-type .to.on')?.dataset.v||'Unspecified';
     const alias=(document.getElementById('sa-alias')?.value||'').trim();const d=await stockAct('stock',{op:'add',name,type,qty:q,min:m,alias},'Add medicine');
     if(d&&d.success){stockApply([d.balance]);closeM('stock-mov');toast('✅ '+name+' added');renderStock();return}
     if(d&&d.error==='exists'){closeM('stock-mov');toast('That medicine is already in the list');showStockFocus(d.serial);return}
@@ -204,7 +204,7 @@
   window.stockSaveDetails=async function(serial){
     const name=(document.getElementById('sd-name').value||'').trim();if(!name){toast('⚠️ The medicine needs a name');return}
     const mn=wholeNum('sd-min',0);if(mn===null)return;
-    const type=document.querySelector('#sd-type .to.on')?.dataset.v||'Other',alias=(document.getElementById('sd-alias').value||'').trim();
+    const type=((document.getElementById('sd-type-new')||{}).value||'').trim()||document.querySelector('#sd-type .to.on')?.dataset.v||'Unspecified',alias=(document.getElementById('sd-alias').value||'').trim();
     const d=await stockAct('stock',{op:'edit',serial,name,type,alias,min:mn},'Edit medicine');
     if(d&&d.success){if(d.balance)stockApply([d.balance]);toast('✅ Details saved');renderStock();try{renderBriefing()}catch(e){}try{updateBadges()}catch(e){}openStockDetail(serial);return}
     if(d&&d.error==='exists'){toast('⚠️ Another medicine already has that name');return}
