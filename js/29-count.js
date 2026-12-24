@@ -23,7 +23,7 @@
   // ---------------- the sticky top: ALWAYS visible, ALWAYS live ----------------
   function buildSticky(){const c=S._cnt,el=document.getElementById('cnt-sticky');if(!el)return;
     const tl=medTypeList().present,tc={};S.stock.filter(m=>!m.retired).forEach(m=>{const t=m.type||'Unspecified';tc[t]=(tc[t]||0)+1});
-    el.innerHTML=`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px"><div id="cnt-progress-txt" style="font-size:15px;font-weight:700"></div><a href="#" id="cnt-startover" onclick="cntStartOver();return false" style="font-size:13px;font-weight:700;display:none">Start over</a></div>
+    el.innerHTML=`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px"><div id="cnt-progress-txt" style="font-size:15px;font-weight:700"></div><span style="display:flex;gap:14px;white-space:nowrap"><a href="#" id="cnt-paste" onclick="cntPaste();return false" style="font-size:13px;font-weight:700">Paste counts</a><a href="#" id="cnt-startover" onclick="cntStartOver();return false" style="font-size:13px;font-weight:700;display:none">Start over</a></span></div>
       <div class="cnt-prog" id="cnt-bar"><i style="width:0%"></i></div>
       <div style="display:flex;gap:8px;margin-bottom:8px"><input class="fi" id="cnt-q" type="search" autocomplete="off" placeholder="Search medicines…" value="${esc(c.q)}" oninput="cntSearch(this.value)" style="margin:0;flex:1;min-width:0"><button class="btn bo" id="cnt-fbtn" aria-expanded="false" aria-controls="cnt-panel" onclick="cntPanel()" style="min-width:48px;min-height:44px;padding:0 10px" aria-label="Filter and sort">⚙</button></div>
       <div id="cnt-panel" style="display:none;gap:8px;margin-bottom:8px">${tl.length>1?`<select class="fi" style="flex:1;min-width:0;margin:0;min-height:42px;font-size:13px" onchange="cntType2(this.value)" aria-label="Type"><option value="All">All types</option>${tl.map(t=>`<option value="${esc(t)}"${c.type===t?' selected':''}>${esc(t)} (${tc[t]})</option>`).join('')}</select>`:''}<select class="fi" style="flex:1;min-width:0;margin:0;min-height:42px;font-size:13px" onchange="cntSort(this.value)" aria-label="Sort"><option value="az"${c.sort==='az'?' selected':''}>A – Z</option><option value="oldest"${c.sort==='oldest'?' selected':''}>Longest since counted</option></select></div>
@@ -79,6 +79,49 @@
   window.cntType2=function(t){S._cnt.type=t;renderCount()};window.cntSort=function(s){S._cnt.sort=s;renderCount()};
   window.cntStartOver=function(){stockConfirm({title:'Start the count again?',keep:'Keep my count',yes:'Yes, start over',body:'The counts you entered on this device will be cleared. Nothing has been saved to the stock yet.',
     onYes:()=>{S._cnt=fresh();S._cntResumed=false;saveDraft();buildSticky();renderCount()}})};
+
+  // ---------------- PASTE COUNTS: fill many counts from a list (e.g. two columns copied from a spreadsheet) ----------------
+  const nz=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const matchMed=q=>{
+    const k=nz(q);if(!k)return{none:true};const act=S.stock.filter(m=>!m.retired);
+    let c=act.filter(m=>nz(m.name)===k||(m.alias&&nz(m.alias)===k));
+    if(!c.length){const toks=k.split(' ');c=act.filter(m=>{const h=nz(m.name)+' '+nz(m.alias);return toks.every(t=>h.includes(t))})}
+    return c.length===1?{m:c[0]}:c.length>1?{many:c}:{none:true}};
+  const parseLine=raw=>{
+    let t=String(raw||'').replace(/\r/g,'').trim();if(!t)return null;t=t.replace(/^["']|["']$/g,'');
+    let name,cnt;
+    if(t.indexOf('\t')>=0){const p=t.split('\t').map(x=>x.trim().replace(/^["']|["']$/g,'')).filter(x=>x!=='');name=p[0];cnt=p.length>1?p[p.length-1]:''}
+    else{const m=t.match(/^(.*?)\s*(?:=|:|,|;|->|\s)\s*(-?\d+(?:\.\d+)?)\s*$/);if(m){name=m[1];cnt=m[2]}else{name=t;cnt=''}}
+    return{raw:t,name:(name||'').trim(),cnt:String(cnt).trim()}};
+  window.cntPaste=function(){
+    document.getElementById('stock-mov').classList.add('on');
+    document.getElementById('stock-mov-cnt').innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:4px">Paste counts</h2>
+      <div style="font-size:13px;color:var(--textm);margin-bottom:8px">One medicine per line, with its count. From a spreadsheet, copy two columns (medicine, count) and paste. <b>Nothing is saved yet</b>: the counts are filled in so you can review them first.</div>
+      <textarea id="cp-text" class="fi" rows="9" placeholder="HAIR Fall&#9;3&#10;MIGRAINE m&#9;2&#10;SINUS SBL 7 = 5" style="font-size:14px;font-family:inherit;min-height:170px"></textarea>
+      <div id="cp-err" class="alert al-r" style="display:none;margin-top:8px"></div>
+      <button class="btn bgrs bfl" style="margin-top:10px;min-height:48px;font-weight:700" onclick="cntPasteApply()">Fill the counts</button><button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">Cancel</button>`;
+    setTimeout(()=>{const t=document.getElementById('cp-text');if(t)t.focus()},50)};
+  window.cntPasteApply=function(){
+    const box=document.getElementById('cp-text'),err=document.getElementById('cp-err');err.style.display='none';
+    const lines=String(box.value||'').split('\n').map(parseLine).filter(Boolean);
+    if(!lines.length){err.textContent='Paste at least one line, for example:  HAIR Fall  3';err.style.display='block';return}
+    const c=S._cnt,filled=[],bad=[];let replaced=0;
+    lines.forEach(l=>{
+      const n=Number(l.cnt);
+      if(l.cnt===''||!Number.isInteger(n)||n<0||n>1000000){bad.push({t:l.raw,why:l.cnt===''?'no count found':'"'+l.cnt+'" is not a whole number of 0 or more'});return}
+      const r=matchMed(l.name);
+      if(r.none){bad.push({t:l.raw,why:'no medicine with that name'});return}
+      if(r.many){bad.push({t:l.raw,why:'matches '+r.many.length+' medicines ('+r.many.slice(0,3).map(m=>m.name).join(', ')+'): please use the full name'});return}
+      const m=r.m;if(c.vals[m.serial]!==undefined)replaced++;
+      c.vals[m.serial]=n;if(c.sys[m.serial]===undefined)c.sys[m.serial]=m.qty;filled.push(m)});
+    saveDraft();S._cntResumed=false;buildSticky();renderCount();
+    const t=totals(),same=filled.filter(m=>!m.setup&&c.vals[m.serial]===m.qty).length,diff=filled.length-same;
+    document.getElementById('stock-mov-cnt').innerHTML=`<h2 style="font-size:var(--fs-lg);font-weight:700;margin-bottom:6px">${filled.length?'Counts filled in':'Nothing was filled in'}</h2>
+      <div style="font-size:15px;line-height:1.6;margin-bottom:10px"><b>${filled.length}</b> of ${lines.length} lines filled: <b style="color:var(--greend)">${same} match the system</b>${diff?` · <b style="color:var(--amberd)">${diff} differ</b>`:''}${replaced?` · ${replaced} replaced an earlier count`:''}</div>
+      ${bad.length?`<div class="alert al-r" style="margin-bottom:10px"><b>${bad.length} line${bad.length!==1?'s were':' was'} not filled</b> (fix and paste them again):<div id="cp-bad" style="margin-top:6px;font-size:13px">${bad.slice(0,12).map(b=>`<div style="padding:3px 0"><b>${esc(b.t.slice(0,40))}</b><br><span style="color:var(--textm)">${esc(b.why)}</span></div>`).join('')}${bad.length>12?`<div>…and ${bad.length-12} more</div>`:''}</div></div>`:''}
+      ${filled.length?`<button class="btn bgrs bfl" id="cp-review" style="min-height:48px;font-weight:700" onclick="cntReview()">Review &amp; save (${t.counted})</button>`:''}
+      <button class="btn bo bfl" style="margin-top:8px" onclick="closeM('stock-mov')">${filled.length?'Back to counting':'Close'}</button>`};
+
   // ---- review, then ONE save ----
   const items=()=>Object.keys(S._cnt.vals).map(Number).map(s=>({m:med(s),v:S._cnt.vals[s]})).filter(x=>x.m);
   window.cntReview=function(){
