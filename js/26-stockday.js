@@ -105,14 +105,16 @@
   };
 
   // =====================  End-of-day card: the automatic 10 pm WhatsApp summary  =====================
+  const chan=c=>{const x=String(c||'').split('+').filter(Boolean).map(v=>v==='calendar'?'Google Calendar':'WhatsApp');return x.filter((v,i)=>x.indexOf(v)===i).join(' and ')||'WhatsApp'};      // the words for where the summary went
+  window.summaryChannelName=chan;
   const eodLine=d=>{
     if(!d||d.error)return {c:'#5F6B88',t:'Automatic 10 pm summary: could not check its status right now.'};
-    if(!d.configured)return {c:'#9A6212',t:'⚠️ Automatic 10 pm WhatsApp summary is NOT set up yet'+(d.emailFallback?' (it will arrive by email only once scheduled).':'.')};
-    if(!d.triggers)return {c:'#9A6212',t:'⚠️ WhatsApp is set up, but the 10 pm schedule is not switched on (run installDailySummary once).'};
+    if(!d.configured)return {c:'#9A6212',t:'⚠️ Automatic 10 pm summary is NOT set up yet (WhatsApp or Google Calendar)'+(d.emailFallback?' (it will arrive by email only once scheduled).':'.')};
+    if(!d.triggers)return {c:'#9A6212',t:'⚠️ The summary is set up, but the 10 pm schedule is not switched on (run installDailySummary once).'};
     const st=d.status;
-    if(!st)return {c:'#15803d',t:'✅ Automatic 10 pm summary is ON ('+d.provider+'). Nothing has been sent yet.'};
-    if(st.ok)return {c:'#15803d',t:'✅ Automatic 10 pm summary is ON. Last sent '+st.at+' on WhatsApp.'};
-    return {c:'#9A6212',t:'⚠️ The last summary ('+st.at+') could not go on WhatsApp: '+st.error+(st.emailed?' It was EMAILED to you instead.':'')};
+    if(!st)return {c:'#15803d',t:'✅ Automatic 10 pm summary is ON ('+(d.calendar&&!d.whatsapp?'Google Calendar':d.calendar&&d.whatsapp?'WhatsApp and Google Calendar':'WhatsApp')+'). Nothing has been sent yet.'};
+    if(st.ok)return {c:'#15803d',t:'✅ Automatic 10 pm summary is ON. Last sent '+st.at+' by '+chan(st.channel)+'.'};
+    return {c:'#9A6212',t:'⚠️ The last summary ('+st.at+') could not be delivered: '+st.error+(st.emailed?' It was EMAILED to you instead.':'')};
   };
   window.eodAutoStatus=async function(){
     const el=document.getElementById('eod-auto-t');if(!el)return;
@@ -122,9 +124,9 @@
   window.eodSendNow=async function(){
     const btn=document.getElementById('eod-auto-btn');if(btn){btn.disabled=true;btn.textContent='Sending…'}
     let d=null;try{d=await _fx(_u({action:'summary',op:'sendnow'}),30000)}catch(e){}
-    if(btn){btn.disabled=false;btn.textContent='📲 Send the summary to WhatsApp now'}
-    if(d&&d.sent)toast('✅ Summary sent on WhatsApp');
-    else if(d&&d.success)toast('⚠️ WhatsApp could not send it'+(d.emailed?' — it was emailed to you':'')+(d.error?': '+d.error:''),6000);
+    if(btn){btn.disabled=false;btn.textContent='📲 Send the summary now'}
+    if(d&&d.sent)toast('✅ Summary sent by '+chan(d.channel));
+    else if(d&&d.success)toast('⚠️ The summary could not be delivered'+(d.emailed?' — it was emailed to you':'')+(d.error?': '+d.error:''),6000);
     else toast('⚠️ Could not reach the clinic sheet — try again',4000);
     eodAutoStatus();
   };
@@ -132,7 +134,7 @@
     const root=document.getElementById('briefing-cnt');if(!root)return;const hdr=root.querySelector('.bsec-hdr.eod');if(!hdr)return;
     if(document.getElementById('eod-auto'))return;
     const card=hdr.nextElementSibling;if(!card)return;
-    card.insertAdjacentHTML('afterend','<div class="tc" id="eod-auto" style="margin-top:8px"><div id="eod-auto-t" style="font-size:12px;color:#5F6B88;margin-bottom:8px">Checking the automatic summary…</div><button class="btn bo bsm bfl" id="eod-auto-btn" onclick="eodSendNow()">📲 Send the summary to WhatsApp now</button></div>');
+    card.insertAdjacentHTML('afterend','<div class="tc" id="eod-auto" style="margin-top:8px"><div id="eod-auto-t" style="font-size:12px;color:#5F6B88;margin-bottom:8px">Checking the automatic summary…</div><button class="btn bo bsm bfl" id="eod-auto-btn" onclick="eodSendNow()">📲 Send the summary now</button></div>');
     eodAutoStatus();
   };
   const _rb=window.renderBriefing;

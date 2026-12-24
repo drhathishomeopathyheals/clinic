@@ -13,8 +13,11 @@
   const stat=m=>{const c=S._cnt,v=c.vals[m.serial],has=v!==undefined,sys=sysOf(m);return{has,v,sys,diff:has&&(sys===null||v!==sys)}};
   const totals=()=>{const act=S.stock.filter(m=>!m.retired);let counted=0,differ=0;act.forEach(m=>{const s=stat(m);if(s.has){counted++;if(s.diff)differ++}});return{n:act.length,counted,differ}};
   // ---------------- open / leave ----------------
-  window.showCount=function(){
-    if(!S.stockReady||!S.stock.length){toast('⚠️ The medicine list is not set up yet');return}
+  window.showCount=function(tries){
+    if(!S.stockReady||!S.stock.length){          // still starting up (or refreshing): wait a moment before saying anything
+      if(typeof tries==='number'&&tries<10){setTimeout(()=>showCount(tries+1),500);return}
+      if(typeof tries!=='number'){setTimeout(()=>showCount(1),500);return}
+      toast('⚠️ The medicine list is not set up yet');return}
     const d=loadDraft();S._cnt=d||fresh();S._cntResumed=!!d;S._cntLast=S._cntLast||{};S._cntPanel=false;
     S.stack.push(document.getElementById('scr-stock').classList.contains('on')?'scr-stock':getCur());hideAll();document.getElementById('scr-count').classList.add('on');       // Back returns to the Stock page
     buildSticky();renderCount();

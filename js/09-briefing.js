@@ -241,10 +241,13 @@ function renderBriefing(){
   h+=window.reviewSectionHtml?reviewSectionHtml():'';
 // ══ SECTION 4: TOMORROW ══════════════════════════════════════
   if(tomorrowAppts.length){
-    h+=`<div class="bsec-hdr tomorrow">🗓 Tomorrow (${tomorrowAppts.length} appointment${tomorrowAppts.length!==1?'s':''})</div>`;
+    // each tomorrow appointment also has a confirmation-call card in "Calls to make today" (the day-before rule), so the list starts collapsed as ONE line
+    const tomToConfirm=tomorrowAppts.filter(a=>dedupedCallTasks.some(t=>t.type==='Confirmation call'&&((t.linkedAppt&&t.linkedAppt===a.id)||String(t.mobile)===String(a.mobile)))).length;
+    const tomOpen=!!S._tomOpen;
+    h+=`<div class="bsec-hdr tomorrow tom-toggle" id="tom-hdr" role="button" tabindex="0" aria-expanded="${tomOpen}" onclick="tomToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tomToggle()}"><span class="tom-txt">🗓 Tomorrow · ${tomorrowAppts.length} appointment${tomorrowAppts.length!==1?'s':''}${tomToConfirm?` · ${tomToConfirm} still to confirm (in your calls above)`:''}</span><span class="tom-arrow" id="tom-arrow">${tomOpen?'Hide ▴':'Show ▾'}</span></div>`;
     tomorrowAppts.forEach(a=>{
       const sc=a.status==='Confirmed'?'b-green':'b-amber';
-      h+=`<div class="tc" id="btmr-${a.id}">
+      h+=`<div class="tc tom-card" id="btmr-${a.id}" style="${tomOpen?'':'display:none'}">
         <div class="tc-top">
           <div>
             <div class="tc-name" onclick="showApptDetail('${a.id}')" style="cursor:pointer">${CFG.SL[a.slot]||a.slot} · ${escH(a.first)} ${escH(a.last)}</div>
@@ -960,3 +963,11 @@ function dismissTask(id){
   updateBadges(); renderBriefing();
   toast('✓ Action dismissed');
 }
+
+// the Tomorrow summary line opens and closes the list (it stays as you left it until you leave and reopen the Briefing)
+window.tomToggle=function(){
+  S._tomOpen=!S._tomOpen;
+  document.querySelectorAll('#briefing-cnt .tom-card').forEach(c=>{c.style.display=S._tomOpen?'':'none'});
+  const h=document.getElementById('tom-hdr');if(h)h.setAttribute('aria-expanded',String(S._tomOpen));
+  const a=document.getElementById('tom-arrow');if(a)a.textContent=S._tomOpen?'Hide ▴':'Show ▾';
+};

@@ -27,7 +27,7 @@ function goBack(){const p=S.stack.pop();if(p){hideAll();document.getElementById(
 
 
 function gotoTab(tab,push=false){
-  S.tab=tab;S.stack=[];
+  S.tab=tab;S.stack=[];if(tab==='briefing')S._tomOpen=false;                       // the Tomorrow list is collapsed EVERY time Briefing is opened
   hideAll();
   const s=TAB_SCR[tab];
   if(s)document.getElementById(s).classList.add('on');

@@ -696,3 +696,8 @@ body.desktop #cnt-sticky{max-width:980px;margin:0 auto;width:100%}body.desktop #
 .ic-ok{color:var(--greend)}.ic-warn{color:var(--amberd)}.ic-danger{color:var(--crim)}
 #toast .ic-ok,#snack-undo .ic-ok{color:#8FD9B0}#toast .ic-warn,#snack-undo .ic-warn{color:#F2C46D}#toast .ic-danger,#snack-undo .ic-danger{color:#F4A0A8}
 .btn .ic,button .ic{margin-right:2px}
+
+/* Briefing: the Tomorrow summary line (a button that opens the list) */
+.bsec-hdr.tom-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;min-height:44px}
+.bsec-hdr.tom-toggle .tom-arrow{color:var(--red);font-weight:700;white-space:nowrap}
+.bsec-hdr.tom-toggle:focus-visible{outline:2px solid var(--red);outline-offset:2px}
